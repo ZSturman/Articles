@@ -9,7 +9,7 @@ from typing import Any, Callable
 from .generation import ARTICLE_TYPES, LENGTHS
 from .notion import STATUS
 from .validation import ValidationError, duplicate_of, sentences, validate_article, validate_outline, validate_section
-from .voice import STYLE_GUIDE
+from .voice import STYLE_GUIDE, style_targets
 
 CODE_SUFFIXES = {".py", ".swift", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".lua", ".rs", ".go", ".java", ".kt", ".rb", ".sh",
                  ".sql", ".css", ".scss", ".html", ".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".cs", ".yml", ".yaml", ".toml"}
@@ -138,7 +138,7 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
 
     use_style = "published_content" in request.get("sources", [])
     profile, examples = services.style(" ".join(r["facts"] for r in chosen)) if use_style else ({}, [])
-    style_text = STYLE_GUIDE + ("\nMeasured from the author's published articles: " + str(profile) if profile else "")
+    style_text = STYLE_GUIDE + ("\n" + style_targets(profile) if profile else "")
     length = LENGTHS[options["length"]]
     base_context = {"article_type": ARTICLE_TYPES[options["article_type"]], "length_words": length["words"],
                     "author_direction": (request.get("tone") or "").strip() or None,
@@ -191,7 +191,9 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                    "heading": section["heading"], "purpose": section["purpose"], "is_last_section": index == len(headings) - 1,
                    "evidence": [evidence_for_model(r, a) for a, r in cited.items()],
                    "images": [{"id": r["id"].split(":")[1], "file": r["facts"]} for r in images],
-                   "style_example": examples[index % len(examples)] if examples else None}
+                   "style_example": examples[index % len(examples)] if examples else None,
+                   # What earlier sections already said, so this one does not restate it.
+                   "already_written": " ".join(" ".join(sections_md).split()[-350:]) or None}
         markdown, feedback = None, None
         for attempt in range(3):
             result = None
@@ -201,7 +203,7 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                 notes_for_section: list[str] = []
                 candidate = validate_section(result, index=index, heading=section["heading"], evidence=cited,
                                              include_code=options["include_code"], image_ids=image_ids, warnings=notes_for_section,
-                                             avoid_sentences=avoid)
+                                             avoid_sentences=avoid, earlier=" ".join(sections_md))
                 progress(f"Auditing section {index + 1}")
                 audit = services.model.audit({"section": candidate, "evidence": [evidence_for_model(r, a) for a, r in cited.items()]})
                 if not (audit.get("supported") and audit.get("specific")):

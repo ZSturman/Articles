@@ -17,6 +17,11 @@ SENTENCE = re.compile(r"[^.!?\n]+[.!?]")
 WEAK_STRENGTHS = {"assistant-reported", "reference"}
 
 
+def phrases(text: str, n: int = 6) -> set[str]:
+    words = re.findall(r"[a-z0-9]+", loose(strip_code(text or "")))
+    return {" ".join(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
 def sentences(text: str, minimum_words: int = 5) -> set[str]:
     return {loose(s) for s in SENTENCE.findall(strip_code(text or "")) if len(s.split()) >= minimum_words}
 
@@ -69,7 +74,8 @@ def validate_outline(outline: dict, evidence_ids: set[str], image_ids: set[str],
 
 
 def validate_section(result: dict, *, index: int, heading: str, evidence: dict[str, dict], include_code: bool,
-                     image_ids: set[str], warnings: list[str] | None = None, avoid_sentences: set[str] | None = None) -> str:
+                     image_ids: set[str], warnings: list[str] | None = None, avoid_sentences: set[str] | None = None,
+                     earlier: str = "") -> str:
     """Raise on hard failures. Unverifiable citations are dropped (and reported) only while most claims verify exactly;
     the prose itself is still checked deterministically (numbers, URLs, code) and by the independent audit."""
     markdown = (result.get("markdown") or "").strip()
@@ -124,6 +130,9 @@ def validate_section(result: dict, *, index: int, heading: str, evidence: dict[s
                                   "leave it out or describe the result without the figure")
     if HEX_ID.search(prose_wo_placeholders):
         raise ValidationError(f"Section {index + 1} includes a raw commit hash or identifier; describe the change instead")
+    restated = sorted(phrases(markdown, 7) & phrases(earlier, 7))
+    if len(restated) >= 2:  # one shared technical phrase is normal; repeated wording is restatement
+        raise ValidationError(f"Section {index + 1} restates wording from an earlier section ({restated[0]!r}); say something new or leave it out")
     repeated = sentences(markdown) & (avoid_sentences or set())
     if repeated:
         raise ValidationError(f"Section {index + 1} repeats a sentence from a style example or an earlier section: {sorted(repeated)[0][:100]!r}")

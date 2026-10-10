@@ -49,13 +49,12 @@ class FakeModel:
         heading = "" if context["is_introduction"] else f"## {context['heading']}\n\n"
         number = " It took 42 hours." if self.bad_number else ""
         topic = context["heading"].lower()
-        text = (heading + f"In the part about {topic}, I added rotary encoder debounce handling for the ESP32 controller. "
-                f"For {topic}, the room name renders on the SSD1306 OLED display. "
-                f"While working on {topic}, the encoder skipped steps when turned quickly, so the handling matters more than it sounds. "
-                f"This is where {topic} connects to why I wanted a physical dial instead of reaching for my phone." + number +
-                f" The controller wiring behind {topic} is documented alongside the rest of the project so the next change starts from a known state."
-                f" Keeping the handler for {topic} small made it easier to reason about what the dial does when it is turned slowly or quickly,"
-                f" and it kept the display logic for {topic} separate from the input logic so each part can change on its own later.")
+        pool = ["The dial", "This part", "That choice", "In practice", "Right now", "For the wiring", "On the display side", "Later on"]
+        verbs = ["kept", "made", "left", "turned", "showed", "forced", "let", "meant"]
+        k = len(self.calls)
+        nouns = ["wiring", "display", "encoder", "bridge", "firmware", "case", "menu", "zone", "button"]
+        lines = [f"{pool[(k + i) % 8]} {verbs[(k * 3 + i) % 8]} the {nouns[(k + 2 * i) % 9]} part {k}x{i}." for i in range(14)]
+        text = heading + f"Section {k} covers {topic}. " + " ".join(lines) + number
         return {"markdown": text, "image_ids": [],
                 "claims": [{"source_id": e["id"], "quote": e["facts"][:30]} for e in context["evidence"][:2]]}
 
@@ -327,3 +326,15 @@ def test_outline_is_retried_with_feedback(journal):
     model.outline = outline
     report = generate(REQUEST, FakeServices(model=model), journal, NOW)
     assert report["status"] == "completed" and calls[0] is None and "generic phrasing" in calls[1]
+
+
+def test_restating_earlier_sections_is_rejected():
+    evidence = {"E1": rec("a", "Render the room name on the SSD1306 OLED display")}
+    earlier = "The project is an active incomplete private utility with synthetic boundaries. It is an active incomplete private utility today."
+    text = ("## Next\n\nIt is still an active incomplete private utility with synthetic boundaries and more to verify. "
+            + "The display renders the room name on the panel for each zone that is selected. " * 3)
+    section = {"markdown": text, "image_ids": [], "claims": [{"source_id": "E1", "quote": "Render the room name on the SSD1306"}]}
+    with pytest.raises(ValidationError) as exc:
+        validate_section(section, index=2, heading="Next", evidence=evidence, include_code=False, image_ids=set(), earlier=earlier)
+    assert "restates wording" in str(exc.value)
+    assert validate_section(section, index=2, heading="Next", evidence=evidence, include_code=False, image_ids=set(), earlier="Unrelated text.")

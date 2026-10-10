@@ -77,7 +77,7 @@ Section rules:
 - Images: {image_rule}
 - Learn the voice from `style_example` but never copy its sentences or phrases.
 - Do not include commit hashes, file paths, or session ids. Do not state figures that appear only in assistant-reported records.
-- Do not repeat what earlier sections (given as headings) cover. No closing summary unless this is the last section, and then
+- `already_written` is the end of the article so far: do not restate any of it or reuse its phrases. No closing summary unless this is the last section, and then
   end on concrete remaining work or current state rather than a generic conclusion.
 """
 

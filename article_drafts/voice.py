@@ -41,6 +41,7 @@ def _paragraphs(body: str) -> list[str]:
 
 def style_profile(articles: list) -> dict:
     words, paragraph_words, headings, bullets, first_person, one_sentence = [], [], [], [], [], []
+    contractions, sentence_words = [], []
     for article in articles:
         body = article.body
         count = len(body.split())
@@ -51,6 +52,8 @@ def style_profile(articles: list) -> dict:
         bullets.append(len(re.findall(r"(?m)^\s*[-*]\s", body)) / max(1, count / 1000))
         first_person.append(len(re.findall(r"\b(I|I'm|I've|my|me)\b", body)) / max(1, count / 100))
         one_sentence.extend(1 if len(re.findall(r"[.!?](\s|$)", p)) <= 1 else 0 for p in paragraphs)
+        contractions.append(len(re.findall(r"\b\w+['’](?:m|s|re|ve|ll|d|t)\b", body)) / max(1, count / 100))
+        sentence_words.extend(len(x.split()) for p in paragraphs for x in re.split(r"(?<=[.!?])\s+", p) if len(x.split()) > 1)
     if not words:
         return {"articles": 0}
     return {"articles": len(words), "median_article_words": int(statistics.median(words)),
@@ -58,7 +61,23 @@ def style_profile(articles: list) -> dict:
             "headings_per_1000_words": round(statistics.mean(headings), 1),
             "bullets_per_1000_words": round(statistics.mean(bullets), 1),
             "first_person_per_100_words": round(statistics.mean(first_person), 1),
-            "one_sentence_paragraph_share": round(sum(one_sentence) / max(1, len(one_sentence)), 2)}
+            "one_sentence_paragraph_share": round(sum(one_sentence) / max(1, len(one_sentence)), 2),
+            "contractions_per_100_words": round(statistics.median(contractions), 2),
+            "median_sentence_words": int(statistics.median(sentence_words)) if sentence_words else 15}
+
+
+def style_targets(profile: dict) -> str:
+    """Concrete, measured targets; raw numbers alone were ignored by the model."""
+    if not profile.get("articles") or "median_paragraph_words" not in profile:
+        return ""
+    lines = [f"Measured from {profile['articles']} published articles — match these:",
+             f"- Paragraphs average about {profile['median_paragraph_words']} words. About "
+             f"{round(100 * profile['one_sentence_paragraph_share'])}% of paragraphs are a single sentence; never write a paragraph over 60 words.",
+             f"- Sentences average about {profile['median_sentence_words']} words.",
+             f"- First person throughout (about {profile['first_person_per_100_words']} uses of I/my/me per 100 words)."]
+    if profile.get("contractions_per_100_words", 1) < 0.5:
+        lines.append("- Do not use contractions: write \"I do not\", \"it is\", \"I have\", \"does not\".")
+    return "\n".join(lines)
 
 
 def excerpt(article, words: int) -> str:
