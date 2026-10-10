@@ -1,0 +1,132 @@
+# Article Drafts
+
+`article_drafts/` is this repository's backend for Content Manager. It
+generates evidence-grounded article drafts in Notion, records explicit
+approval, syncs approved articles into this repository, and mirrors publishing
+results back to Notion. It never publishes: publication stays with
+`python -m publish` in GitHub Actions, which verifies the approval recorded here.
+
+Run every command from the repository root with the project virtualenv. Each
+prints one JSON object.
+
+```sh
+.venv/bin/python -m article_drafts generate --request request.json [--dry-run]
+.venv/bin/python -m article_drafts availability --request request.json
+.venv/bin/python -m article_drafts digest  --page-id <id>
+.venv/bin/python -m article_drafts approve --page-id <id> --review-digest <sha256>
+.venv/bin/python -m article_drafts revoke  --page-id <id>
+.venv/bin/python -m article_drafts sync [--dry-run]
+.venv/bin/python -m article_drafts publish-status [--dry-run] [--no-fetch]
+.venv/bin/python -m article_drafts ensure-schema [--dry-run]
+```
+
+Hammerspoon's `content_jobs` module runs `generate` for Content Manager
+requests, and runs `sync` then `publish-status` hourly.
+
+## Configuration
+
+Defaults are in `article_drafts/config.py`. Private IDs and paths are blank there and come
+from the config file (`DEFAULT_CONFIG_PATH`), which can override any key. `--config` selects another file.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `notion_env_path` | blank | Existing secure source of `NOTION_TOKEN` (nothing is copied) |
+| `articles_database_id` | blank | Existing `posts` database |
+| `social_drafts_src` | blank | Shared evidence collectors, LM Studio client, and JSON validation |
+| `lm_studio_endpoint`, `lm_studio_model` | `http://localhost:1234/v1`, `google/gemma-4-12b-qat` | Local model only (loopback enforced) |
+| `sync_commit` / `sync_push` | `true` / `false` | Commit synced articles locally; push only when enabled |
+| `state_directory` | `article-drafts` beside the config file | Journal, locks, last reports, sync state |
+
+Install the extra local dependencies once:
+`.venv/bin/python -m pip install python-dotenv pytest`.
+
+## Generation pipeline
+
+1. **Evidence**: only the selected sources (Work Logs, git commits, Claude and
+   Codex conversations, project Notion fields and README, project images),
+   restricted to the chosen project. These use Social Drafts' collectors, with
+   their redaction of secrets, emails, and home paths. Author notes are passed
+   as `author-supplied` records. Every record carries a strength (`recorded`,
+   `logged`, `documented`, `assistant-reported`, `author-supplied`), and
+   Claude/Codex summaries are never treated as verified.
+2. **Sufficiency**: too little technical evidence returns
+   `insufficient_evidence` before any model call.
+3. **Voice**: with "published content" selected, a style profile and two
+   excerpts come from this repository's published articles. One is the most
+   relevant; the other is "How I Use Notion…" or "The Wolf Project…".
+   Long-form prompts are separate from Social Drafts' short-form prompts.
+4. **Outline, then sections**: the loaded model has an 8k context, so the
+   article is written one section per call. With outline-first, the outline is
+   returned for editing before any writing.
+5. **Validation per section**:
+   - citations must quote evidence verbatim, after normalising whitespace and
+     punctuation; a minority of unverifiable citations are dropped and reported;
+   - numbers must come from non-assistant evidence;
+   - URLs must appear in evidence;
+   - code must be copied from changed files (and only when Include Code is on);
+   - no commit hashes, style-example sentences, or repeated sentences;
+   - no level-1 headings or unclosed code blocks.
+   An independent audit call must then mark the section supported and specific.
+   Each section gets up to three attempts; otherwise the run returns
+   `unsupported_claims` and nothing is created.
+6. **Article checks**: length, unique headings, and duplicate or near-duplicate
+   comparison against Notion articles and this repository. Identical requests
+   within 24 hours return `duplicate_request`.
+7. **Draft**: a Notion page with `status = draft`, no approval, `posted` false,
+   the project relation, tags, and destinations. The body goes in as Markdown,
+   images are uploaded with the file-upload API, and the page is read back to
+   verify it is unapproved. An uncertain create is never retried automatically.
+
+## Approval and synchronization
+
+- `approve` re-reads the page and refuses unless the review digest of the
+  current title, summary, tags, cover, and Markdown body equals the digest
+  Content Manager displayed. It also refuses when the body is incomplete or has
+  unresolved image placeholders. It writes `Approval Fingerprint`,
+  `Approved At`, and `status = ready to publish`.
+- `sync` writes only rows whose current digest still equals `Approval
+  Fingerprint`. A mismatch withdraws the approval (`status = reviewing`) and
+  never re-approves. It then:
+  - creates `<slug>/index.md` (plus `images/`) only for a new folder, or one
+    whose `notionPageId` is this page. Another article's folder, hand edits,
+    and uncommitted changes are reported as `Conflict`.
+  - keeps `publishedAt`, `canonical_url`, existing images, and
+    `.publish-state.json` untouched, and never writes `publishedAt`, so the
+    portfolio site does not show unpublished drafts.
+  - writes `status: ready to post`, `approvedFingerprint` (the publisher's
+    repository fingerprint of exactly the written file), `approvedAt`,
+    `notionPageId`, and `publishAfter` from `post on`.
+  - commits only that folder. It pushes only when `sync_push` is enabled.
+  - re-verifies approval after the pre-commit hook runs.
+  - withdraws approval from an unpublished repository copy (`status: draft`)
+    when its Notion approval is revoked or stale.
+- `publish-status` reads `.publish-state.json` and frontmatter from
+  `origin/main` (written by GitHub Actions). It fills the URL, `Published At`,
+  and `Publishing Status` properties. A status is Partially Published when the
+  `platform` list names a platform that hasn't been posted to.
+
+## Publisher guarantee (`publish/approval.py`)
+
+`status: ready to post` alone no longer publishes. Before first publication,
+scheduled publication, `--force`, or updating an already-published article,
+the publisher recomputes the repository fingerprint (title, summary, tags,
+cover, canonical URL, series, body) and requires it to equal `approvedFingerprint`.
+Scheduling and bookkeeping fields (`publishAfter`, `publishedAt`, `updatedAt`, …)
+are excluded. Blocked articles are logged, and annotated in GitHub Actions; they
+don't count as errors, so confirmed results are still committed, and they never
+use the `--limit 1` slot. Existing published articles have no fingerprint, so
+they are left alone. Updating one requires approving it in Content Manager.
+
+`strip-metadata.py` (pre-commit) keeps `approvedFingerprint`, `approvedAt`, and
+`notionPageId`.
+
+## Tests
+
+```sh
+.venv/bin/python -m pytest -q tests
+```
+
+These cover publisher approval, repository tooling, sync, approval,
+publish-state mirroring, and the generation pipeline. They use fakes and
+temporary repositories, never the network, and never modify the real
+`.publish-state.json`.

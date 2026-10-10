@@ -8,6 +8,10 @@ Source of truth for articles published to [zachary-sturman.com](https://zachary-
 <slug>/
   index.md          # Article content (Markdown with optional frontmatter)
   images/           # Optional local images/assets
+publish/            # Cross-poster (GitHub Actions)
+article_drafts/     # Content Manager backend: generation, approval, Notion sync
+tests/              # Offline tests (python -m pytest -q tests)
+docs/               # Article Drafts documentation
 ```
 
 Each article lives in its own folder. The folder name is the slug.
@@ -36,7 +40,7 @@ summary: A short description   # Used as subtitle/description on platforms
 tags:
   - python
   - systems
-status: ready to post          # Required before the publisher will post
+status: ready to post          # Required, but not sufficient (see Explicit approval)
 publishAfter: 2026-06-21       # Optional scheduled publish date for automation
 canonical_url: https://...     # Override the auto-derived canonical URL
 cover_image: images/cover.jpg  # Relative path to cover image
@@ -45,6 +49,16 @@ series: My Series Name         # DEV.to series (ignored elsewhere)
 ```
 
 `publishedAt` is written automatically after a successful publish when it is missing.
+
+### Explicit approval
+
+The publisher only creates, schedules, force-republishes, or updates a post when
+`approvedFingerprint` matches the current publishable content (title, summary,
+tags, cover, canonical URL, series, and body). That value is written by
+`article_drafts sync` after you confirm **Mark Ready** in Content Manager. Any
+later edit blocks publication until the new version is approved. Scheduling
+fields (`publishAfter`, `publishedAt`, `updatedAt`) do not affect approval. See
+[docs/ARTICLE_DRAFTS.md](docs/ARTICLE_DRAFTS.md).
 Any other frontmatter keys (e.g., `updatedAt`, project IDs) are silently ignored.
 
 ---
@@ -117,7 +131,7 @@ python -m publish --all
 python -m publish --all --due-only --limit 1
 ```
 
-This only selects articles with `status: ready to post`, a `publishAfter` date of today or earlier, and no existing `.publish-state.json` platform entry or `publishedAt` value.
+This only selects explicitly approved articles with `status: ready to post`, a `publishAfter` date of today or earlier, and no existing `.publish-state.json` platform entry or `publishedAt` value.
 
 ### Dry run (see what would happen)
 
