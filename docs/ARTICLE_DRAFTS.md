@@ -12,6 +12,7 @@ prints one JSON object.
 ```sh
 .venv/bin/python -m article_drafts generate --request request.json [--dry-run]
 .venv/bin/python -m article_drafts availability --request request.json
+.venv/bin/python -m article_drafts ideas [--lookback-days N] [--limit N] [--no-model] [--cached]
 .venv/bin/python -m article_drafts digest  --page-id <id>
 .venv/bin/python -m article_drafts approve --page-id <id> --review-digest <sha256>
 .venv/bin/python -m article_drafts revoke  --page-id <id>
@@ -35,6 +36,9 @@ from the config file (`DEFAULT_CONFIG_PATH`), which can override any key. `--con
 | `social_drafts_src` | blank | Shared evidence collectors, LM Studio client, and JSON validation |
 | `lm_studio_endpoint`, `lm_studio_model` | `http://localhost:1234/v1`, `google/gemma-4-12b-qat` | Local model only (loopback enforced) |
 | `sync_commit` / `sync_push` | `true` / `false` | Commit synced articles locally; push only when enabled |
+| `idea_lookback_days`, `idea_min_days`, `idea_min_span_days` | `60`, `3`, `7` | Idea window, and how recurring a project's activity must be to qualify |
+| `idea_max_projects` | `5` | Projects the model is asked about per refresh |
+| `telemetry_command` | blank | Telemetry's read-only `export-social-evidence`, used only to count active days |
 | `state_directory` | `article-drafts` beside the config file | Journal, locks, last reports, sync state |
 
 Install the extra local dependencies once:
@@ -76,6 +80,38 @@ Install the extra local dependencies once:
    the project relation, tags, and destinations. The body goes in as Markdown,
    images are uploaded with the file-upload API, and the page is read back to
    verify it is unapproved. An uncertain create is never retried automatically.
+
+## Idea suggestions
+
+`ideas` suggests articles from work that recurs over days or weeks. It is
+read-only: it never writes to Notion, and the result is cached in
+`<state_directory>/ideas.json`, which `--cached` prints.
+
+1. **Activity**: every project's Work Logs, git commits, and Claude/Codex
+   conversations in the window (60 days by default), plus active days from
+   Telemetry's file activity. Dependency and build folders are ignored.
+2. **Grouping**: records are matched to Notion projects by relation, by the
+   project's **Local Directory** or **repo roots**, or by folder name.
+3. **Qualifying**: a project must be active on at least 3 days spread over at
+   least 7. It also needs 3 records that say what was done, from 2 different
+   days. Work-log lines that only list apps or changed-file counts don't count,
+   and neither do trivial commits or assistant error replies.
+4. **Existing articles**: if an article is already linked to the project, or
+   names it in its title, only work after that article counts.
+5. **Ideas**: the model sees records spread across the whole period and
+   proposes up to two angles per project. Each idea must:
+   - cite at least 3 records from at least 2 dates;
+   - avoid generic language;
+   - not repeat an existing article.
+
+   A "why" is kept only when it quotes your own words verbatim: the project's
+   one-liner or summary, or what you asked an assistant. Otherwise the idea says
+   that the reason is missing.
+6. **Using an idea**: Content Manager pre-fills the Generate form with the
+   project, the lookback, the sources, and the article type. When there is a
+   "why", it goes into Notes. The request carries `idea` (`title`, `angle`,
+   `evidence_ids`): the outline follows the angle, and the idea's records lead
+   the evidence. The draft is an ordinary unapproved draft.
 
 ## Approval and synchronization
 

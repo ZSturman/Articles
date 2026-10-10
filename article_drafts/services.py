@@ -28,12 +28,53 @@ class Services:
 
     def collect(self, request: dict, now: datetime):
         from social_drafts.sources import collect
-        return collect(request, self.config, now, self.notion_read, content_type="article")
+        config = self.config
+        if request.get("idea"):
+            # An idea spans weeks; read deeper so its older records are not cut off by the recent-first caps.
+            config = {**config, "max_work_logs": 200, "max_conversations": 60, "max_commits_per_repo": 120}
+        return collect(request, config, now, self.notion_read, content_type="article")
 
     def style(self, evidence_text: str):
         from social_drafts.logic import similarity
         articles = published_articles(self.repo_root)
         return style_profile(articles), style_examples(articles, evidence_text, int(self.config["style_excerpt_words"]), similarity)
+
+    def projects(self) -> list[dict]:
+        rows = self.client.query(self.client.data_source(self.config["projects_database_id"]))
+        result = []
+        for page in rows:
+            p = page.get("properties", {})
+            title = next((plain(v) for v in p.values() if v.get("type") == "title"), "").strip()
+            if title:
+                result.append({"id": page["id"], "title": title, "slug": plain(p.get("project slug")), "local_directory": plain(p.get("Local Directory")),
+                               "repo_roots": plain(p.get("repo roots")), "one_liner": plain(p.get("one liner")), "summary": plain(p.get("summary"))})
+        return result
+
+    def article_coverage(self) -> list[dict]:
+        """Existing articles with their project links and dates, so ideas can skip stories already told."""
+        rows = [{"title": r.title, "project_ids": r.project_ids, "date": (r.post_on or r.last_edited_time)[:10]} for r in self.db.all_rows() if r.title]
+        rows += [{"title": a.title, "project_ids": [], "date": str(a.raw_frontmatter.get("publishedAt", ""))[:10]}
+                 for a in published_articles(self.repo_root)]
+        return rows
+
+    def activity(self, since: datetime) -> tuple[list[dict], list[str]]:
+        """Read-only evidence from every project over the idea window."""
+        from social_drafts.sources import collect_claude, collect_codex, collect_git, collect_work_logs
+        wide = {**self.config, "max_work_logs": 500, "max_notion_pages": 30, "max_conversations": 500, "max_commits_per_repo": 200}
+        records, warnings = [], []
+        for label, collect in (("Work logs", lambda: collect_work_logs(self.notion_read, wide, since, None)),
+                               ("Git commits", lambda: collect_git(wide, since, None)),
+                               ("Claude conversations", lambda: collect_claude(wide, since, None)),
+                               ("Codex conversations", lambda: collect_codex(wide, since, None))):
+            try:
+                records += collect()
+            except Exception as exc:
+                warnings.append(f"{label} unavailable: {type(exc).__name__}")
+        return records, warnings
+
+    def telemetry(self, since: datetime):
+        from .ideas import telemetry_days
+        return telemetry_days(self.config, since)
 
     def existing_articles(self) -> list[dict]:
         rows = [{"title": r.title, "summary": r.summary} for r in self.db.all_rows() if r.title]

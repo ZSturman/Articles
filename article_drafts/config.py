@@ -27,6 +27,7 @@ DEFAULTS: dict[str, Any] = {
     "lm_outline_tokens": 1400,
     "lm_section_tokens": 1800,
     "lm_audit_tokens": 700,
+    "lm_idea_tokens": 1200,
     "notion_timeout_seconds": 30,
     "manual_lookback_days": 21,
     "max_conversations": 6,
@@ -37,6 +38,15 @@ DEFAULTS: dict[str, Any] = {
     "minimum_evidence_records": 3,
     "minimum_evidence_characters": 500,
     "style_excerpt_words": 420,
+    # Idea suggestions: a project qualifies when its activity covers idea_min_days days spread over idea_min_span_days.
+    "idea_lookback_days": 60,
+    "idea_min_days": 3,
+    "idea_min_span_days": 7,
+    "idea_max_projects": 5,
+    "idea_records_per_project": 16,
+    "telemetry_command": "",
+    "telemetry_limit": 30000,
+    "telemetry_timeout_seconds": 120,
     "sync_commit": True,
     "sync_push": False,
     "property_map": {},
@@ -53,6 +63,6 @@ def load_config(path: str | os.PathLike | None = None) -> dict[str, Any]:
         config.update(overrides)
     elif path:
         raise FileNotFoundError(f"Config not found: {target}")
-    for key in ("repo_root", "notion_env_path", "social_drafts_src", "state_directory", "projects_root", "workspace_root"):
+    for key in ("repo_root", "notion_env_path", "social_drafts_src", "state_directory", "projects_root", "workspace_root", "telemetry_command"):
         config[key] = str(Path(os.path.expanduser(str(config[key]))))
     return config

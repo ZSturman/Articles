@@ -34,6 +34,12 @@ def parse_request(request: dict) -> dict:
         options[key] = bool(options.get(key))
     if not isinstance(request.get("sources", []), list):
         raise ValueError("sources must be a list")
+    idea = request.get("idea")
+    if idea is not None:
+        if not isinstance(idea, dict) or not isinstance(idea.get("evidence_ids", []), list):
+            raise ValueError("idea must be an object with an evidence_ids list")
+        request = {**request, "idea": {"title": str(idea.get("title", ""))[:200], "angle": str(idea.get("angle", ""))[:600],
+                                       "evidence_ids": [str(e) for e in idea.get("evidence_ids", [])][:40]}}
     return {**request, "article_options": options}
 
 
@@ -89,13 +95,14 @@ def make_aliases(records: list[dict]) -> dict[str, str]:
 
 def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_run: bool = False,
              progress: Callable[[str], None] = lambda s: None) -> dict:
-    from social_drafts.logic import request_fingerprint, similarity
+    from social_drafts.logic import digest, request_fingerprint, similarity
     from social_drafts.sources import redact
 
     request = parse_request(request)
     options = request["article_options"]
     config = services.config
-    fingerprint = request_fingerprint(request)
+    idea = request.get("idea") or {}
+    fingerprint = request_fingerprint(request) if not idea else digest([request_fingerprint(request), idea])
     report: dict[str, Any] = {"status": "started", "request_id": request.get("id"), "request_fingerprint": fingerprint, "dry_run": dry_run,
                               "warnings": [], "options": options}
     previous = journal.recent(fingerprint, (now - timedelta(hours=24)).isoformat())
@@ -127,6 +134,9 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                           "An article needs more grounded material: add sources, widen the project, or add detailed notes."}
     factual.sort(key=lambda r: r["timestamp"], reverse=True)
     factual.sort(key=lambda r: KIND_ORDER.get(r["kind"], 9))
+    # A suggested idea's records come first so the multi-week thread it was built on is in the evidence.
+    cited = set(idea.get("evidence_ids", []))
+    factual.sort(key=lambda r: r["id"] not in cited)
     chosen = factual[: int(config["max_evidence_records"])] + notes
     if options["include_code"]:
         chosen += [r for r in records if r["kind"] == "code_excerpt"]
@@ -142,6 +152,7 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
     length = LENGTHS[options["length"]]
     base_context = {"article_type": ARTICLE_TYPES[options["article_type"]], "length_words": length["words"],
                     "author_direction": (request.get("tone") or "").strip() or None,
+                    "requested_angle": idea.get("angle") or None, "working_title": idea.get("title") or None,
                     "project": (request.get("project") or {}).get("title") or "All Projects"}
 
     alias_of = {record_id: alias for alias, record_id in report["evidence_ids"].items()}

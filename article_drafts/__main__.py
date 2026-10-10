@@ -2,6 +2,7 @@
 
     python -m article_drafts generate --request request.json [--dry-run]
     python -m article_drafts availability --request request.json
+    python -m article_drafts ideas [--lookback-days N] [--limit N] [--no-model] [--cached]
     python -m article_drafts digest  --page-id <id>
     python -m article_drafts approve --page-id <id> --review-digest <sha256>
     python -m article_drafts revoke  --page-id <id>
@@ -35,12 +36,16 @@ def progress(stage: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="article_drafts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["generate", "availability", "digest", "approve", "revoke", "sync", "publish-status", "ensure-schema"])
+    parser.add_argument("command", choices=["generate", "availability", "ideas", "digest", "approve", "revoke", "sync", "publish-status", "ensure-schema"])
     parser.add_argument("--config")
     parser.add_argument("--request")
     parser.add_argument("--page-id")
     parser.add_argument("--review-digest", default="")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--lookback-days", type=int)
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--no-model", action="store_true", help="ideas: list qualifying projects without proposing angles")
+    parser.add_argument("--cached", action="store_true", help="ideas: print the last saved suggestions without collecting")
     parser.add_argument("--no-fetch", action="store_true", help="publish-status: read the local checkout instead of fetching origin")
     args = parser.parse_args(argv)
     config = load_config(args.config)
@@ -49,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
             return availability(config, args)
         if args.command == "generate":
             return generate(config, args)
+        if args.command == "ideas":
+            return ideas(config, args)
         from .services import Services
         services = Services(config, with_model=False)
         db = services.db
@@ -109,6 +116,27 @@ def availability(config: dict, args) -> int:
     count = len(published_articles(Path(config["repo_root"])))
     result["published_content"] = {"available": count > 0, "reason": "" if count else "No published articles were found in the Articles repository."}
     emit({"status": "ok", "sources": result})
+    return 0
+
+
+def ideas(config: dict, args) -> int:
+    """Suggestions are saved locally only; they never touch Notion."""
+    path = Path(config["state_directory"]) / "ideas.json"
+    if args.cached:
+        emit(json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"status": "ok", "ideas": [], "skipped": [], "warnings": [],
+                                                                                     "generated_at": None})
+        return 0
+    from .ideas import suggest
+    from .services import Services
+    progress("Connecting to Notion" + ("" if args.no_model else " and LM Studio"))
+    services = Services(config, with_model=not args.no_model)
+    result = suggest(services, datetime.now().astimezone(), lookback_days=args.lookback_days, limit=args.limit,
+                     use_model=not args.no_model, progress=progress)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
+    temporary.replace(path)
+    emit(result)
     return 0
 
 
