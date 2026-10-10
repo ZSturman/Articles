@@ -184,6 +184,8 @@ def test_outline_first_stops_before_writing(journal):
     report = generate(request, services, journal, NOW)
     assert report["status"] == "outline_ready" and services.created == []
     assert [k for k, _ in services.model.calls] == ["outline"]
+    # The returned outline names real evidence records, not per-run aliases.
+    assert all(not e.startswith("E") for sec in report["outline"]["sections"] for e in sec["evidence_ids"])
     # Continuing with the (possibly edited) outline writes the article without a new outline call.
     outline = dict(report["outline"], title="My Edited Title For The Hue Dial")
     services.model.calls.clear()

@@ -142,10 +142,13 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                     "author_direction": (request.get("tone") or "").strip() or None,
                     "project": (request.get("project") or {}).get("title") or "All Projects"}
 
+    alias_of = {record_id: alias for alias, record_id in report["evidence_ids"].items()}
     if request.get("outline"):
+        # Outlines returned to the person carry real record ids; map them back to this run's aliases.
         outline = request["outline"]
         for section in outline.get("sections", []):
-            section["evidence_ids"] = [e for e in section.get("evidence_ids", []) if e in evidence] or list(evidence)
+            ids = [alias_of.get(e, e) for e in section.get("evidence_ids", [])]
+            section["evidence_ids"] = [e for e in ids if e in evidence] or list(evidence)
         outline = validate_outline({**outline, "insufficient_evidence": False}, set(evidence), {f"image:{i}" for i in image_ids},
                                    (1, max(len(outline.get("sections", [])), 1)))
     else:
@@ -162,7 +165,9 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
             return {**report, "status": "invalid_outline", "reason": f"The model's outline was not usable: {exc}"}
     report["outline"] = outline
     if options["outline_first"] and not request.get("outline"):
-        return {**report, "status": "outline_ready"}
+        portable = {**outline, "sections": [{**sec, "evidence_ids": [report["evidence_ids"].get(e, e) for e in sec["evidence_ids"]]}
+                                            for sec in outline["sections"]]}
+        return {**report, "status": "outline_ready", "outline": portable}
 
     sections_md: list[str] = []
     # Style examples teach voice; their sentences must never be copied into the draft.
