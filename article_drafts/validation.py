@@ -47,8 +47,10 @@ def validate_outline(outline: dict, evidence_ids: set[str], image_ids: set[str],
     title, summary = (outline.get("title") or "").strip(), (outline.get("summary") or "").strip()
     if not 8 <= len(title) <= 140 or BANNED.search(title) or INSTRUCTION.search(title):
         raise ValidationError("The outline title is missing, too long, or generic")
-    if not 60 <= len(summary) <= 900 or BANNED.search(summary):
-        raise ValidationError("The outline summary is missing, too short, or generic")
+    if not 60 <= len(summary) <= 900:
+        raise ValidationError(f"The outline summary must be 60-900 characters (it was {len(summary)})")
+    if BANNED.search(summary):
+        raise ValidationError(f"The outline summary uses generic phrasing ({BANNED.search(summary).group(0)!r}); describe the work plainly")
     tags = [re.sub(r"[#,]", "", t).strip() for t in outline.get("tags", []) if t.strip()][:8]
     if not tags:
         raise ValidationError("The outline has no tags")

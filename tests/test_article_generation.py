@@ -287,3 +287,19 @@ def test_commit_hashes_and_copied_sentences_are_rejected():
     with pytest.raises(ValidationError):
         validate_section(_section(filler + "Notion is where almost every project I work on starts."), index=1, heading="Results",
                          evidence=evidence, include_code=False, image_ids=set(), avoid_sentences=avoid)
+
+
+def test_outline_is_retried_with_feedback(journal):
+    model = FakeModel()
+    original = model.outline
+    calls = []
+
+    def outline(context, sections):
+        calls.append(context.get("previous_attempt_problem"))
+        result = original(context, sections)
+        if len(calls) == 1:
+            result["summary"] = "A seamless way to control lights that is short enough to be rejected here only for generic phrasing."
+        return result
+    model.outline = outline
+    report = generate(REQUEST, FakeServices(model=model), journal, NOW)
+    assert report["status"] == "completed" and calls[0] is None and "generic phrasing" in calls[1]

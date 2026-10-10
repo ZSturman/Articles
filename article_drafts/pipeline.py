@@ -158,13 +158,20 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
         context = {**base_context, "evidence": [evidence_for_model(r, a) for a, r in evidence.items()],
                    "images": [{"id": r["id"], "file": r["facts"]} for r in images],
                    "style_examples": examples[:1]}
-        try:
-            outline = validate_outline(services.model.outline(context, length["sections"]), set(evidence),
-                                       {r["id"] for r in images}, length["sections"])
-        except ValidationError as exc:
-            if str(exc).startswith("insufficient_evidence"):
-                return {**report, "status": "insufficient_evidence", "reason": str(exc).split(": ", 1)[1]}
-            return {**report, "status": "invalid_outline", "reason": f"The model's outline was not usable: {exc}"}
+        outline, problem = None, None
+        for attempt in range(2):
+            raw = services.model.outline({**context, "previous_attempt_problem": problem}, length["sections"])
+            try:
+                outline = validate_outline(raw, set(evidence), {r["id"] for r in images}, length["sections"])
+                break
+            except ValidationError as exc:
+                if str(exc).startswith("insufficient_evidence"):
+                    return {**report, "status": "insufficient_evidence", "reason": str(exc).split(": ", 1)[1]}
+                problem = str(exc)
+                report["warnings"].append(f"Retried outline: {problem}")
+                report["attempts"].append({"section": "outline", "problem": problem, "output": raw})
+        if outline is None:
+            return {**report, "status": "invalid_outline", "reason": f"The model's outline was not usable: {problem}"}
     report["outline"] = outline
     if options["outline_first"] and not request.get("outline"):
         portable = {**outline, "sections": [{**sec, "evidence_ids": [report["evidence_ids"].get(e, e) for e in sec["evidence_ids"]]}
