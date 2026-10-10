@@ -26,8 +26,18 @@ from .config import load_config
 REFUSED = 3
 
 
-def emit(value: dict) -> None:
-    print(json.dumps(value, ensure_ascii=False, default=str))
+def result_text(value: dict) -> str:
+    # Evidence can carry lone surrogates from transcripts; replace them so the line is always valid UTF-8.
+    return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8", "replace").decode("utf-8")
+
+
+def emit(value: dict, result_file: str | None = None) -> None:
+    text = result_text(value)
+    if result_file:
+        # The job runner reads this copy if stdout cannot be parsed.
+        Path(result_file).write_text(text + "\n", encoding="utf-8")
+    sys.stdout.buffer.write(text.encode("utf-8") + b"\n")
+    sys.stdout.flush()
 
 
 def progress(stage: str) -> None:
@@ -144,21 +154,28 @@ def generate(config: dict, args) -> int:
     from .journal import Journal
     from .pipeline import generate as run
     from .services import Services
+    from .services import SandboxServices
     request = load_request(args.request)
     dry = args.dry_run or bool(request.get("dry_run"))
-    journal = Journal(config["state_directory"], dry_run=dry)
+    # Sandbox: real evidence and model, local drafts, no Notion writes. Used to test with simulated author notes.
+    sandbox = bool(request.get("sandbox"))
+    journal = Journal(Path(config["state_directory"]) / "sandbox" if sandbox else config["state_directory"], dry_run=dry)
     try:
-        progress("Connecting to Notion and LM Studio")
-        services = Services(config)
+        progress("Connecting to Notion and LM Studio" + (" (sandbox: nothing is written to Notion)" if sandbox else ""))
+        services = SandboxServices(config) if sandbox else Services(config)
         report = run(request, services, journal, datetime.now().astimezone(), dry_run=dry, progress=progress)
+        report["sandbox"] = sandbox
         path = journal.report(report, "last-generate-dry-run.json" if dry else "last-generate.json")
     finally:
         journal.close()
     summary = {k: report.get(k) for k in ("status", "reason", "page_id", "url", "title", "summary", "warnings", "outline", "source_counts",
-                                          "skipped_sources", "dry_run")}
+                                          "skipped_sources", "dry_run", "context_questions", "interpretations", "dropped_sections")}
+    if sandbox:
+        # Never hand a sandbox id to anything that treats page_id as a Notion page.
+        summary.update(sandbox=True, sandbox_draft=summary.pop("url"), page_id=None, body=report.get("body"))
     if dry:
         summary["body"] = report.get("body")
-    emit({**summary, "report": path})
+    emit({**summary, "report": path}, result_file=str(Path(args.request).with_suffix(".result.json")))
     return 0 if report["status"] in ("completed", "dry_run", "outline_ready") else REFUSED
 
 

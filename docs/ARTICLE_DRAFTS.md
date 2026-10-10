@@ -37,7 +37,7 @@ from the config file (`DEFAULT_CONFIG_PATH`), which can override any key. `--con
 | `lm_studio_endpoint`, `lm_studio_model` | `http://localhost:1234/v1`, `google/gemma-4-12b-qat` | Local model only (loopback enforced) |
 | `sync_commit` / `sync_push` | `true` / `false` | Commit synced articles locally; push only when enabled |
 | `idea_lookback_days`, `idea_min_days`, `idea_min_span_days` | `60`, `3`, `7` | Idea window, and how recurring a project's activity must be to qualify |
-| `idea_max_projects` | `5` | Projects the model is asked about per refresh |
+| `idea_max_projects` | `12` | Upper bound on projects the model is asked about per refresh (every qualifying project, normally) |
 | `telemetry_command` | blank | Telemetry's read-only `export-social-evidence`, used only to count active days |
 | `state_directory` | `article-drafts` beside the config file | Journal, locks, last reports, sync state |
 
@@ -73,6 +73,26 @@ Install the extra local dependencies once:
    An independent audit call must then mark the section supported and specific.
    Each section gets up to three attempts; otherwise the run returns
    `unsupported_claims` and nothing is created.
+   **Perspective.** Every sentence is one of three kinds:
+   - **Fact:** supported by records. First person for the author's actions is
+     fine ("I moved the data to local files").
+   - **Interpretation:** the generator's reading of why the work went a certain
+     way. It must contain a visible qualifier such as "seems", "suggests", or
+     "reading back through the commits". It is allowed only with
+     `article_options.perspective = "qualified_inference"` (the default),
+     limited to two per section, passed to the audit as such, and reported in
+     `interpretations`.
+   - **Author perspective:** "I wanted", "my goal", feelings and opinions.
+     These are allowed only with author notes, only when the section cites
+     them, and only when the sentence uses the notes' wording rather than
+     extending them.
+
+   Without notes, the introduction is given the project's own records and
+   opens from what they show. If a section's last attempt fails only because
+   some sentences speak for the author, those sentences are removed and the
+   rest is validated and audited again. Removing a sentence can't add a claim.
+   Each run returns `context_questions`: where the author's own words would
+   help. They are shown in Content Manager and never written into the article.
 6. **Article checks**: length, unique headings, and duplicate or near-duplicate
    comparison against Notion articles and this repository. Identical requests
    within 24 hours return `duplicate_request`.
@@ -80,6 +100,24 @@ Install the extra local dependencies once:
    the project relation, tags, and destinations. The body goes in as Markdown,
    images are uploaded with the file-upload API, and the page is read back to
    verify it is unapproved. An uncertain create is never retried automatically.
+
+## Sandbox runs (testing with simulated input)
+
+A request with `"sandbox": true` runs the whole pipeline: real (read-only)
+evidence, LM Studio, every validator, and the audit. The difference is
+`SandboxServices`:
+- every Notion write is refused;
+- the draft is written to `<state_directory>/sandbox/drafts/<id>.json`, with
+  the properties a real draft would get, and verified to be unapproved;
+- a separate sandbox journal is used, and images are not uploaded.
+
+The result's `page_id` is `null`; the draft's location is in `sandbox_draft`.
+Use this to test with simulated author notes: nothing from a sandbox run can
+become evidence, a Notion page, or publishable content.
+
+The worker also writes its result line to `<request>.result.json` beside the
+running request. Hammerspoon's `content_jobs` reads that file when stdout
+can't be parsed.
 
 ## Idea suggestions
 

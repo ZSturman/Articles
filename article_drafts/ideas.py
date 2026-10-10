@@ -26,8 +26,11 @@ TELEMETRY_NOISE = re.compile(r"(?i)(^|/)(node_modules|\.git|\.build|build|Derive
 # Work log lines that only say which apps were open or how many files changed.
 ACTIVITY_LINE = re.compile(r"(?i)^(the user (?:spent|worked|used|modified|changed)|worked on|worked in|used |modified|changed|accessed|activity|no files|file modifications|"
                            r"research and documentation|significant activity|extended work|initial commit|\d+ meaningful changes|"
-                           r"updated documentation files|web research)")
-TRIVIAL_COMMIT = re.compile(r"(?i)^(wip|update|updates|initial commit|first commit|save|sync|backup|merge|cleanup|misc|changes?)\b\.?$")
+                           r"updated documentation files|web research|navigated|worked across|spent |continued work|one file|\d+ files? (?:was|were) changed|"
+                           r"null$|none$)")
+GENERIC_OBJECT = r"(?:project|app|application|code|files?|docs?|documentation|implementation|permissions|file permissions)"
+TRIVIAL_COMMIT = re.compile(r"(?i)^(wip|update|updates|initial commit|first commit|save|sync|backup|merge|cleanup|misc|changes?)\b\.?$|"
+                            rf"^(?:update|improve|refactor|normalize|tidy|clean ?up)\s+(?:the\s+)?{GENERIC_OBJECT}(?:\s+(?:and\s+|&\s+)?{GENERIC_OBJECT})*\.?$")
 # Assistant replies that are errors or quota notices say nothing about the work.
 ASSISTANT_NOISE = re.compile(r"(?i)^(you've hit your|you have hit your|usage limit|rate limit|api error|request failed|interrupted|conversation compacted)")
 SOURCE_FOR_KIND = {"work_log": "work_logs", "commit": "git_commits"}
@@ -41,7 +44,9 @@ def content_text(record: dict) -> str:
     """The part of a record that says something about the work, or "" when it is activity only."""
     facts = (record.get("facts") or "").strip()
     if record["kind"] == "work_log":
-        lines = [line for line in facts.splitlines()[1:] if line.strip() and not ACTIVITY_LINE.search(line.strip())]
+        names = {facts.splitlines()[0].strip().casefold() if facts else "", str(record.get("project", "")).strip().casefold()}
+        lines = [line for line in facts.splitlines()[1:] if line.strip() and not ACTIVITY_LINE.search(line.strip())
+                 and line.strip().casefold() not in names]
         if not lines and not record.get("detail"):
             return ""
         lines = [line for line in lines if not line.startswith("Changed ")]

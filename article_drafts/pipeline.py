@@ -8,7 +8,7 @@ from typing import Any, Callable
 
 from .generation import ARTICLE_TYPES, LENGTHS
 from .notion import STATUS
-from .validation import ValidationError, duplicate_of, sentences, validate_article, validate_outline, validate_section
+from .validation import PERSPECTIVES, SENTENCE as SENTENCE_SPLIT, RemovableError, ValidationError, duplicate_of, remove_sentences, sentences, validate_article, validate_outline, validate_section
 from .voice import STYLE_GUIDE, style_targets
 
 CODE_SUFFIXES = {".py", ".swift", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".lua", ".rs", ".go", ".java", ".kt", ".rb", ".sh",
@@ -26,6 +26,9 @@ def parse_request(request: dict) -> dict:
     options = dict(request.get("article_options") or {})
     options.setdefault("article_type", "technical_explanation")
     options.setdefault("length", "medium")
+    options.setdefault("perspective", "qualified_inference")
+    if options["perspective"] not in PERSPECTIVES:
+        raise ValueError(f"Unknown perspective: {options['perspective']}")
     if options["article_type"] not in ARTICLE_TYPES:
         raise ValueError(f"Unknown article type: {options['article_type']}")
     if options["length"] not in LENGTHS:
@@ -135,8 +138,8 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
     factual.sort(key=lambda r: r["timestamp"], reverse=True)
     factual.sort(key=lambda r: KIND_ORDER.get(r["kind"], 9))
     # A suggested idea's records come first so the multi-week thread it was built on is in the evidence.
-    cited = set(idea.get("evidence_ids", []))
-    factual.sort(key=lambda r: r["id"] not in cited)
+    cited_by_idea = set(idea.get("evidence_ids", []))
+    factual.sort(key=lambda r: r["id"] not in cited_by_idea)
     chosen = factual[: int(config["max_evidence_records"])] + notes
     if options["include_code"]:
         chosen += [r for r in records if r["kind"] == "code_excerpt"]
@@ -149,9 +152,13 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
     use_style = "published_content" in request.get("sources", [])
     profile, examples = services.style(" ".join(r["facts"] for r in chosen)) if use_style else ({}, [])
     style_text = STYLE_GUIDE + ("\n" + style_targets(profile) if profile else "")
+    if not notes:
+        style_text += ("\n- The author gave no notes for this article: take the voice (rhythm, plain wording, short paragraphs) from the "
+                       "examples, never their statements of motive or feeling.")
     length = LENGTHS[options["length"]]
     base_context = {"article_type": ARTICLE_TYPES[options["article_type"]], "length_words": length["words"],
                     "author_direction": (request.get("tone") or "").strip() or None,
+                    "perspective": options["perspective"], "author_notes_available": bool(notes),
                     "requested_angle": idea.get("angle") or None, "working_title": idea.get("title") or None,
                     "project": (request.get("project") or {}).get("title") or "All Projects"}
 
@@ -198,6 +205,10 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
         progress(f"Writing section {index + 1} of {len(outline['sections'])}: {section['heading']}")
         cited = {i: evidence[i] for i in section["evidence_ids"] if i in evidence}
         cited.update({a: r for a, r in evidence.items() if r["kind"] in ("author_note", "code_excerpt")})
+        if index == 0:
+            # The introduction says what the project is and where the work started: give it the project's own description
+            # and the records a suggested idea was built on, whatever the outline cited.
+            cited.update({a: r for a, r in evidence.items() if r["kind"] == "project_info" or r["id"] in cited_by_idea})
         context = {**base_context, "title": outline["title"], "outline": headings, "is_introduction": index == 0,
                    "heading": section["heading"], "purpose": section["purpose"], "is_last_section": index == len(headings) - 1,
                    "evidence": [evidence_for_model(r, a) for a, r in cited.items()],
@@ -206,26 +217,69 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                    # What earlier sections already said, so this one does not restate it.
                    "already_written": " ".join(" ".join(sections_md).split()[-150:]) or None}
         markdown, feedback = None, None
+
+        def check(result: dict) -> tuple[str, list[str], list[str]]:
+            """Every deterministic check, then the independent audit. Returns (markdown, warnings, interpretations)."""
+            notes_for_section: list[str] = []
+            interpretations: list[str] = []
+            candidate = validate_section(result, index=index, heading=section["heading"], evidence=cited,
+                                         include_code=options["include_code"], image_ids=image_ids, warnings=notes_for_section,
+                                         avoid_sentences=avoid, earlier=" ".join(sections_md), perspective=options["perspective"],
+                                         inferences=interpretations)
+            progress(f"Auditing section {index + 1}")
+            audit = services.model.audit({"section": candidate, "qualified_interpretations": interpretations,
+                                          "evidence": [evidence_for_model(r, a) for a, r in cited.items()]})
+            if not (audit.get("supported") and audit.get("specific")):
+                flagged = [u.strip() for u in audit.get("unsupported") or [] if u.strip() and u.strip() in candidate]
+                message = f"Section {index + 1} failed the factual audit: " + "; ".join(audit.get("unsupported") or [audit.get("reason", "")])[:400]
+                # Sentences the auditor names can be removed; a section that is generic, or mostly unsupported, cannot be saved.
+                total = len(SENTENCE_SPLIT.findall(candidate))
+                if audit.get("specific") and flagged and len(flagged) * 10 <= total * 4:
+                    raise RemovableError(message, flagged)
+                raise ValidationError(message)
+            return candidate, notes_for_section, interpretations
+
+        def repair(result: dict, error: RemovableError) -> tuple[str, list[str], list[str], list[str]]:
+            """Last attempt: delete only the offending sentences and check again, a few rounds at most."""
+            removed: list[str] = []
+            for _ in range(4):
+                removed += error.sentences
+                result = {**result, "markdown": remove_sentences(result.get("markdown", ""), error.sentences)}
+                try:
+                    candidate, notes_for_section, interpretations = check(result)
+                    return candidate, notes_for_section, interpretations, removed
+                except RemovableError as again:
+                    error = again
+            raise ValidationError(str(error))
+
         for attempt in range(3):
             result = None
             try:
                 result = services.model.section({**context, "previous_attempt_problem": feedback}, words=per_section, style=style_text,
                                                 include_code=options["include_code"], include_images=options["include_images"])
-                notes_for_section: list[str] = []
-                candidate = validate_section(result, index=index, heading=section["heading"], evidence=cited,
-                                             include_code=options["include_code"], image_ids=image_ids, warnings=notes_for_section,
-                                             avoid_sentences=avoid, earlier=" ".join(sections_md))
-                progress(f"Auditing section {index + 1}")
-                audit = services.model.audit({"section": candidate, "evidence": [evidence_for_model(r, a) for a, r in cited.items()]})
-                if not (audit.get("supported") and audit.get("specific")):
-                    raise ValidationError(f"Section {index + 1} failed the factual audit: " + "; ".join(audit.get("unsupported") or [audit.get("reason", "")])[:400])
-                markdown = candidate
-                report["warnings"].extend(notes_for_section)
-                break
+                markdown, notes_for_section, interpretations = check(result)
+            except RemovableError as exc:
+                feedback = str(exc)
+                report["attempts"].append({"section": index + 1, "problem": feedback, "output": result})
+                if attempt < 2:
+                    report["warnings"].append(f"Retried section {index + 1}: {feedback}")
+                    continue
+                try:
+                    markdown, notes_for_section, interpretations, removed = repair(result, exc)
+                except ValidationError as again:
+                    feedback = str(again)
+                    report["warnings"].append(f"Section {index + 1} still failed after removing the sentences at fault: {feedback}")
+                    continue
+                report["warnings"].append(f"Section {index + 1}: removed {len(removed)} sentence(s) that failed validation or the audit: "
+                                          + " | ".join(t[:100] for t in removed))
             except ValidationError as exc:
                 feedback = str(exc)
                 report["warnings"].append(f"Retried section {index + 1}: {feedback}")
                 report["attempts"].append({"section": index + 1, "problem": feedback, "output": result})
+                continue
+            report["warnings"].extend(notes_for_section)
+            report.setdefault("interpretations", []).extend(interpretations)
+            break
         if markdown is None:
             if index == 0:
                 return {**report, "status": "unsupported_claims",
@@ -250,7 +304,8 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
     duplicate = duplicate_of(outline["title"], outline["summary"], body, services.existing_articles(), float(config["dedup_similarity"]), similarity)
     if duplicate:
         return {**report, "status": "duplicate", "reason": f"The draft is too similar to the existing article {duplicate!r}; nothing was created."}
-    report.update({"title": outline["title"], "summary": outline["summary"], "tags": outline["tags"], "body": body})
+    report.update({"title": outline["title"], "summary": outline["summary"], "tags": outline["tags"], "body": body,
+                   "context_questions": context_questions(request, notes, report.get("interpretations", []))})
     if dry_run:
         return {**report, "status": "dry_run"}
 
@@ -270,6 +325,14 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
     services.verify_draft(page["id"])
     journal.record(fingerprint, created_at, "completed", page["id"], outline["title"])
     return {**report, "status": "completed", "page_id": page["id"], "url": page.get("url", ""), "body": None}
+
+
+def context_questions(request: dict, notes: list[dict], interpretations: list[str]) -> list[str]:
+    """Where the author's own words would strengthen the draft. Shown to the reviewer; never written into the article."""
+    project = (request.get("project") or {}).get("title") or "this project"
+    questions = [] if notes else [f"Why did you start {project}? The introduction currently opens from the project records only."]
+    questions += [f"Is this interpretation right, and how would you put it? \u201c{s}\u201d" for s in interpretations[:3]]
+    return questions
 
 
 def draft_properties(db, *, title: str, summary: str, tags: list[str], project_ids: list[str]) -> dict:

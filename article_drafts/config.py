@@ -42,7 +42,8 @@ DEFAULTS: dict[str, Any] = {
     "idea_lookback_days": 60,
     "idea_min_days": 3,
     "idea_min_span_days": 7,
-    "idea_max_projects": 5,
+    # Every project that passes the evidence checks is worth asking about; this only bounds a refresh's run time.
+    "idea_max_projects": 12,
     "idea_records_per_project": 16,
     "telemetry_command": "",
     "telemetry_limit": 30000,

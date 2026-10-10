@@ -75,6 +75,12 @@ def good_idea(**overrides):
 def test_activity_only_work_logs_and_trivial_commits_carry_no_content():
     assert content_text(RECORDS[4]) == ""
     assert content_text(rec("git:x", "commit", "2026-09-01", "wip")) == ""
+    for generic in ("Update project documentation and files", "Update app implementation", "Normalize file permissions"):
+        assert content_text(rec("git:x", "commit", "2026-09-01", generic)) == ""
+    assert content_text(rec("git:x", "commit", "2026-09-01", "Improve pending transaction handling and balance workflows"))
+    for line in ("One file was changed during a 103-second active session.", "Navigated and modified files across subdirectories.",
+                 "Spent significant time on the project using Code.", "null", "Hue Light Control"):
+        assert content_text(rec("worklog:x", "work_log", "2026-09-01", f"Hue Light Control\n{line}")) == "", line
     assert "rotary encoder" in content_text(RECORDS[0])
     assert "Requested:" in content_text(RECORDS[2])
     assert content_text(rec("codex:9", "conversation", "2026-09-28", "You've hit your weekly limit · resets 4am", "Requested: test the app")) == ""

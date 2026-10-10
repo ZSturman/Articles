@@ -1,6 +1,8 @@
 """Article generation pipeline with a fake model and fake Notion services."""
 from __future__ import annotations
 
+import json
+import re
 from datetime import datetime, timezone
 
 import pytest
@@ -376,3 +378,230 @@ def test_truncated_model_output_is_retried_not_fatal(journal):
     model.section = section
     report = generate(REQUEST, FakeServices(model=model), journal, NOW)
     assert report["status"] == "completed" and any("finish_reason=length" in w for w in report["warnings"])
+
+
+# ── Perspective: verified facts, qualified interpretations, and the author's own words ──
+
+from article_drafts.validation import check_perspective  # noqa: E402
+
+FACTS = {"E1": rec("git:hue:1", "Add rotary encoder debounce handling for the ESP32 controller")}
+WITH_NOTES = {**FACTS, "NOTES": NOTES}
+
+
+@pytest.mark.parametrize("text", ["I wanted a dial instead of my phone.", "My goal was a physical control.",
+                                  "I was frustrated with the app.", "I probably wanted fewer taps."])
+def test_personal_motive_needs_the_authors_notes(text):
+    with pytest.raises(ValidationError, match="has not provided"):
+        check_perspective(text, index=0, evidence=FACTS, claims=[], perspective="qualified_inference")
+
+
+def test_personal_motive_with_notes_must_cite_them():
+    text = "I wanted a physical dial."
+    with pytest.raises(ValidationError, match="without citing NOTES"):
+        check_perspective(text, index=0, evidence=WITH_NOTES, claims=[{"source_id": "E1"}], perspective="qualified_inference")
+    assert check_perspective(text, index=0, evidence=WITH_NOTES, claims=[{"source_id": "NOTES"}], perspective="qualified_inference") == []
+
+
+def test_qualified_interpretations_are_collected_or_refused_in_verified_only_mode():
+    text = "I added debounce handling. Reading back through the commits, the direction seems to be fewer missed steps."
+    assert check_perspective(text, index=0, evidence=FACTS, claims=[], perspective="qualified_inference") == [
+        "Reading back through the commits, the direction seems to be fewer missed steps."]
+    with pytest.raises(ValidationError, match="verified evidence only"):
+        check_perspective(text, index=0, evidence=FACTS, claims=[], perspective="verified_only")
+    many = " ".join(f"The history suggests reason {w} mattered." for w in ("one", "two", "three"))
+    with pytest.raises(ValidationError, match="at most two"):
+        check_perspective(many, index=0, evidence=FACTS, claims=[], perspective="qualified_inference")
+
+
+def test_plain_facts_in_first_person_are_not_perspective():
+    text = "I moved the encoder handling into its own file. The display now shows the room name."
+    assert check_perspective(text, index=0, evidence=FACTS, claims=[], perspective="verified_only") == []
+
+
+def test_perspective_option_is_validated_and_reaches_the_prompt_context(tmp_path):
+    with pytest.raises(ValueError, match="perspective"):
+        parse_request({"type": "article", "article_options": {"perspective": "anything"}})
+    services = FakeServices(records=EVIDENCE)
+    report = generate({"id": "p", "type": "article", "sources": ["git_commits"], "article_options": {"perspective": "verified_only", "length": "short"}},
+                      services, Journal(tmp_path, dry_run=True), NOW, dry_run=True)
+    section = next(c for kind, c in services.model.calls if kind == "section")
+    assert section["perspective"] == "verified_only" and section["author_notes_available"] is False
+    assert report["status"] == "dry_run", report.get("reason")
+    assert report["context_questions"][0].startswith("Why did you start")
+
+
+def test_prompt_rules_follow_notes_and_mode():
+    from article_drafts.generation import perspective_rules
+    assert "Never write \"I wanted\"" in perspective_rules("qualified_inference", False, True)
+    assert "only as NOTES states it" in perspective_rules("qualified_inference", True, True)
+    assert "Do not interpret" in perspective_rules("verified_only", False, False)
+    assert "no author notes" in perspective_rules("verified_only", False, True)
+
+
+def test_sandbox_never_writes_to_notion(tmp_path, monkeypatch):
+    from article_drafts import services as services_module
+
+    calls = []
+
+    class FakeClient:
+        def request(self, method, path, payload=None, **kwargs):
+            calls.append((method, path))
+            return {}
+
+    class FakeDb:
+        class schema:
+            names = {"status": "Status", "approval": "Approval", "posted": "posted"}
+
+        def __init__(self, *a):
+            pass
+
+    monkeypatch.setattr(services_module.NotionClient, "from_config", classmethod(lambda cls, config: FakeClient()))
+    monkeypatch.setattr(services_module, "ArticlesDatabase", FakeDb)
+    monkeypatch.setattr(services_module, "draft_properties", lambda db, **k: {
+        "Status": {"status": {"name": "draft"}}, "Approval": {"rich_text": []}, "posted": {"checkbox": False}})
+    sandbox = services_module.SandboxServices({**DEFAULTS, "state_directory": str(tmp_path)})
+    with pytest.raises(PermissionError):
+        sandbox.client.request("POST", "/pages", {})
+    with pytest.raises(PermissionError):
+        sandbox.client.request("PATCH", "/pages/x/markdown", {})
+    sandbox.client.request("POST", "/data_sources/x/query", {})
+    page = sandbox.create_draft(title="T", summary="S", tags=[], project_ids=[], body="Body")
+    sandbox.verify_draft(page["id"])
+    assert sandbox.find_created("T") == page["id"]
+    assert calls == [("POST", "/data_sources/x/query")]
+
+
+def test_personal_statements_must_be_the_notes_in_other_words():
+    from article_drafts.validation import PerspectiveError
+    notes = {"NOTES": rec("author-notes", "I wanted more control over my data and less dependence on external services.",
+                          "author_note", "author-supplied")}
+    ok = "I wanted more control over my data and less dependence on outside services."
+    assert check_perspective(ok, index=0, evidence=notes, claims=[{"source_id": "NOTES"}], perspective="qualified_inference") == []
+    invented = "I wanted a way to capture intent without adding friction to my workflow."
+    with pytest.raises(PerspectiveError, match="goes beyond") as caught:
+        check_perspective(invented, index=0, evidence=notes, claims=[{"source_id": "NOTES"}], perspective="qualified_inference")
+    assert caught.value.sentences == [invented]
+
+
+def test_removing_sentences_keeps_the_rest_intact():
+    from article_drafts.validation import remove_sentences
+    text = "I built the watcher. I wanted fewer logs.\n\n- I needed this.\n- Debounced events\n\nIt runs at login."
+    assert remove_sentences(text, ["I wanted fewer logs.", "I needed this."]) == "I built the watcher.\n\n- Debounced events\n\nIt runs at login."
+
+
+@pytest.mark.parametrize("path", ["~/Workspace", "`~/Library/Application Support/X`", "/Users/someone/Projects"])
+def test_local_paths_are_rejected(path):
+    words = " ".join(["The watcher records changes in the folder tree."] * 6)
+    with pytest.raises(ValidationError, match="local file path|private local path"):
+        validate_section({"markdown": f"It watches {path} for edits. " + words, "claims": [{"source_id": "E1", "quote": EVIDENCE[0]["facts"]}]},
+                         index=0, heading="Introduction", evidence={"E1": EVIDENCE[0]}, include_code=False, image_ids=set())
+
+
+class SpeaksForAuthor(FakeModel):
+    """Always adds one sentence in the author's voice; the rest of the section is grounded."""
+
+    def section(self, context, **kwargs):
+        result = super().section(context, **kwargs)
+        text = re.sub(r" part \d+x\d+|Section \d+ covers", lambda m: "" if m.group(0).startswith(" ") else "This covers", result["markdown"])  # the base fake's counters become unsourced numbers after many calls
+        return {**result, "markdown": text + " I wanted the dial to feel instant."}
+
+
+def test_last_attempt_removes_only_sentences_that_speak_for_the_author(tmp_path):
+    services = FakeServices(records=EVIDENCE, model=SpeaksForAuthor())
+    report = generate({"id": "s", "type": "article", "sources": ["git_commits"], "article_options": {"length": "short"}},
+                      services, Journal(tmp_path, dry_run=True), NOW, dry_run=True)
+    sections = len(report["outline"]["sections"])
+    assert not report.get("dropped_sections"), report["warnings"]
+    assert sum("removed 1 sentence(s) that failed validation or the audit: I wanted the dial" in w for w in report["warnings"]) == sections
+    assert sum(kind == "section" for kind, _ in services.model.calls) == 3 * sections
+    assert report.get("body") is None or "I wanted" not in report["body"]
+
+
+def test_result_is_valid_utf8_and_written_beside_the_request(tmp_path, capsys):
+    from article_drafts.__main__ import emit
+    target = tmp_path / "job.result.json"
+    emit({"status": "completed", "title": "broken \udc80 surrogate"}, result_file=str(target))
+    line = capsys.readouterr().out
+    assert json.loads(line)["title"] == "broken ? surrogate"
+    assert json.loads(target.read_text(encoding="utf-8"))["status"] == "completed"
+
+
+class Cliche(SpeaksForAuthor):
+    def section(self, context, **kwargs):
+        result = super().section(context, **kwargs)
+        return {**result, "markdown": result["markdown"].replace("I wanted the dial to feel instant.", "The dial works seamlessly.")}
+
+
+class FlagsOneSentence(SpeaksForAuthor):
+    """The auditor names one unsupported sentence; the rest of the section is fine."""
+
+    def section(self, context, **kwargs):
+        result = super().section(context, **kwargs)
+        return {**result, "markdown": result["markdown"].replace("I wanted the dial to feel instant.", "It shipped to forty users.")}
+
+    def audit(self, context):
+        self.calls.append(("audit", context))
+        bad = "It shipped to forty users."
+        flagged = bad in context["section"]
+        return {"supported": not flagged, "specific": True, "unsupported": [bad] if flagged else [], "reason": ""}
+
+
+@pytest.mark.parametrize("model,removed", [(Cliche, "The dial works seamlessly."), (FlagsOneSentence, "It shipped to forty users.")])
+def test_last_attempt_removes_cliches_and_audit_flagged_sentences(tmp_path, model, removed):
+    services = FakeServices(records=EVIDENCE, model=model())
+    report = generate({"id": "c", "type": "article", "sources": ["git_commits"], "article_options": {"length": "short"}},
+                      services, Journal(tmp_path, dry_run=True), NOW, dry_run=True)
+    assert not report.get("dropped_sections"), report["warnings"]
+    assert sum(f"failed validation or the audit: {removed}" in w for w in report["warnings"]) == len(report["outline"]["sections"])
+
+
+class MostlyUnsupported(FlagsOneSentence):
+    def audit(self, context):
+        self.calls.append(("audit", context))
+        sentences = [x.strip() for x in re.findall(r"[^.!?\n]+[.!?]", context["section"])]
+        return {"supported": False, "specific": True, "unsupported": sentences, "reason": ""}
+
+
+def test_a_mostly_unsupported_section_is_left_out_not_trimmed(tmp_path):
+    services = FakeServices(records=EVIDENCE, model=MostlyUnsupported())
+    report = generate({"id": "m", "type": "article", "sources": ["git_commits"], "article_options": {"length": "short"}},
+                      services, Journal(tmp_path, dry_run=True), NOW, dry_run=True)
+    assert report["status"] == "unsupported_claims"
+
+
+@pytest.mark.parametrize("text", ["These limitations led me to rethink the architecture.", "I realized the queue was the problem.",
+                                  "The app felt less responsive when it waited on the network.", "I do not want my data leaving my machine.",
+                                  "That is why I moved the files.", "I also wanted fewer API calls.",
+                                  "Most existing tools felt like task lists.", "The goal is to decide what to do next."])
+def test_reasoning_and_perceptions_speak_for_the_author(text):
+    with pytest.raises(ValidationError, match="has not provided"):
+        check_perspective(text, index=0, evidence=FACTS, claims=[], perspective="qualified_inference")
+
+
+def test_my_goals_as_a_subject_is_not_a_motive():
+    assert check_perspective("The app keeps my goals on one screen.", index=0, evidence=FACTS, claims=[], perspective="verified_only") == []
+
+
+def test_latex_arrows_become_plain_text_and_other_latex_is_rejected():
+    from article_drafts.validation import plain_symbols
+    assert plain_symbols(r"project $\rightarrow$ metric $\to$ rating") == "project → metric → rating"
+    words = " ".join(["The dial reads encoder steps and updates the display."] * 6)
+    with pytest.raises(ValidationError, match="LaTeX"):
+        validate_section({"markdown": r"It scales as $\sqrt{n}$ here. " + words, "claims": [{"source_id": "E1", "quote": EVIDENCE[0]["facts"]}]},
+                         index=0, heading="Introduction", evidence={"E1": EVIDENCE[0]}, include_code=False, image_ids=set())
+
+
+def test_runs_of_one_sentence_paragraphs_are_grouped_without_changing_words():
+    from article_drafts.validation import group_short_paragraphs
+    text = "\n\n".join(f"Sentence number {w} is here." for w in ("one", "two", "three", "four", "five", "six")) + "\n\n- a list item"
+    grouped = group_short_paragraphs(text)
+    assert grouped.split() == text.split()
+    paragraphs = grouped.split("\n\n")
+    assert [len(p.split(". ")) for p in paragraphs[:-1]] == [2, 1, 2, 1] and paragraphs[-1] == "- a list item"
+    assert group_short_paragraphs("One here.\n\nTwo here.\n\nThree here.") == "One here.\n\nTwo here.\n\nThree here."
+
+
+def test_removal_leaves_no_stray_leading_space():
+    from article_drafts.validation import remove_sentences
+    assert remove_sentences("Keep this. Drop this. The rest stays.", ["Drop this."]) == "Keep this. The rest stays."
+    assert remove_sentences("Drop this. The rest stays.", ["Drop this."]) == "The rest stays."

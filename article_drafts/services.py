@@ -1,6 +1,8 @@
 """Production adapters used by the pipeline. Tests substitute fakes for all of these."""
 from __future__ import annotations
 
+import json
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -143,3 +145,55 @@ class Services:
         if plain(props.get(schema["status"], {})) != "draft" or plain(props.get(schema["approval"], {})) or \
                 props.get(schema["posted"], {}).get("checkbox"):
             raise NotionError("Created article draft failed read-back verification (it must be an unapproved draft)")
+
+
+class SandboxServices(Services):
+    """The full generation pipeline against real (read-only) evidence, for testing with simulated author notes.
+
+    Drafts go to a local folder instead of Notion, every Notion write is refused, and images are not uploaded,
+    so simulated input can never become evidence, a Notion page, or anything the publisher sees.
+    """
+
+    def __init__(self, config: dict) -> None:
+        super().__init__(config)
+        self.directory = Path(config["state_directory"]) / "sandbox" / "drafts"
+        self.directory.mkdir(parents=True, exist_ok=True)
+        real = self.client.request
+
+        def read_only(method: str, path: str, payload: dict | None = None, **kwargs):
+            if method == "GET" or (method == "POST" and path.endswith("/query")):
+                return real(method, path, payload, **kwargs)
+            raise PermissionError(f"Sandbox runs never write to Notion ({method} {path})")
+        self.client.request = read_only
+
+    def find_created(self, title: str) -> str | None:
+        for path in self.directory.glob("*.json"):
+            if json.loads(path.read_text(encoding="utf-8")).get("title") == title:
+                return path.stem
+        return None
+
+    def create_draft(self, *, title: str, summary: str, tags: list[str], project_ids: list[str], body: str) -> dict:
+        properties = draft_properties(self.db, title=title, summary=summary, tags=tags, project_ids=project_ids)
+        page_id = "sandbox-" + uuid.uuid4().hex[:12]
+        path = self.directory / f"{page_id}.json"
+        path.write_text(json.dumps({"id": page_id, "title": title, "summary": summary, "tags": tags, "properties": properties, "body": body,
+                                    "created_at": datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=1), encoding="utf-8")
+        return {"id": page_id, "url": str(path)}
+
+    def attach_images(self, page_id: str, images: dict[str, dict], cover: dict | None) -> list[str]:
+        return ["Sandbox run: images were not uploaded."] if images or cover else []
+
+    def verify_draft(self, page_id: str) -> None:
+        props = json.loads((self.directory / f"{page_id}.json").read_text(encoding="utf-8"))["properties"]
+        schema = self.db.schema
+
+        def value(role: str):
+            prop = props.get(schema.names.get(role, ""), {})
+            for kind in ("status", "select"):
+                if prop.get(kind):
+                    return prop[kind].get("name")
+            if "rich_text" in prop:
+                return "".join(part["text"]["content"] for part in prop["rich_text"])
+            return prop.get("checkbox")
+        if value("status") != "draft" or value("approval") or value("posted"):
+            raise NotionError("Sandbox draft failed verification (it must be an unapproved draft)")

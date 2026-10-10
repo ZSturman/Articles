@@ -18,7 +18,7 @@ PREFERRED = ("how-i-use-notion-to-track-my-projects", "the-wolf-project-reworkin
 
 STYLE_GUIDE = """Write like the author's published articles:
 - First person, plain and conversational, technically specific. Explain what was built, why, and how it behaves.
-- Open with the real problem or situation that started the work, in a few short paragraphs, not a thesis statement.
+- Open with the concrete problem or situation the work started from, in a few short paragraphs, not a thesis statement.
 - Use short paragraphs; an occasional one-sentence paragraph for emphasis, in your own words.
 - `##` section headings phrased plainly (e.g. "Why I built it this way", "What I've been working on", "What comes next").
 - Use bullet lists for concrete sets of things (requirements, components, remaining work).
