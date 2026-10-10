@@ -212,3 +212,14 @@ def test_default_minimum_rejects_a_three_record_thread():
         rec("worklog:9", "work_log", "2026-09-25", "Hue Light Control\nUsed Finder.", project_ids=["p-1"])]
     found, skipped = candidates(sparse, [PROJECT], {}, [], DEFAULTS)
     assert found == [] and skipped[0]["reason"] == "the logs record activity but not what was done"
+
+
+def test_a_rich_project_declined_for_lacking_a_storyline_is_asked_once_more():
+    many = RECORDS + [rec(f"git:hue:{i}", "commit", f"2026-09-{10 + i:02d}", f"Add encoder feature number {i}",
+                          local_path="/w/Projects/Hue Light Control") for i in range(3, 10)]
+    model = IdeaModel([{"reason": "Disconnected updates.", "ideas": []}, {"reason": "", "ideas": [good_idea(article_type="project_overview")]}])
+    result = suggest(IdeaServices(model, records=many), NOW)
+    assert len(model.contexts) == 2 and "project_overview" in model.contexts[1]["previous_attempt_problem"]
+    assert result["ideas"][0]["article_type"] == "project_overview"
+    thin = IdeaModel([{"reason": "Too thin.", "ideas": []}])
+    assert suggest(IdeaServices(thin), NOW)["ideas"] == [] and len(thin.contexts) == 1

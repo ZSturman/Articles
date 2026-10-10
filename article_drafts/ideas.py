@@ -251,16 +251,23 @@ def suggest(services: Any, now: datetime, *, lookback_days: int | None = None, l
         if use_model:
             progress(f"Proposing ideas for {project['title']}")
             problem_text = None
-            for attempt in range(2):
+            rich = len(candidate["records"]) >= int(config["idea_medium_min_records"])
+            reconsidered = False
+            for attempt in range(3):
                 try:
                     raw = services.model.ideas({**context, "previous_attempt_problem": problem_text})
                     proposed = validate_ideas(raw, evidence, existing_titles, similarity, warnings)
                     declined = str(raw.get("reason", ""))[:300]
-                    break
+                    if proposed or not rich or reconsidered:
+                        break
+                    # A well-evidenced project declined for lacking a single storyline can still be an overview; ask once.
+                    reconsidered = True
+                    problem_text = (f"You declined because: {declined} These records span many sessions, so a project_overview of what was "
+                                    "built and where it stands is a valid idea if the records support it. Decline again only if they do not.")
                 except ValidationError as exc:
                     problem_text = str(exc)
-            else:
-                warnings.append(f"No usable idea for {project['title']}: {problem_text}")
+                    if attempt == 2:
+                        warnings.append(f"No usable idea for {project['title']}: {problem_text}")
         if not proposed:
             skipped.append({"project": project["title"], "reason": ("no grounded angle: " + declined if declined else "no grounded angle was proposed")
                             if use_model else "model not used"})
