@@ -1,0 +1,138 @@
+"""Article Drafts command line. Every command prints one JSON object on stdout.
+
+    python -m article_drafts generate --request request.json [--dry-run]
+    python -m article_drafts availability --request request.json
+    python -m article_drafts digest  --page-id <id>
+    python -m article_drafts approve --page-id <id> --review-digest <sha256>
+    python -m article_drafts revoke  --page-id <id>
+    python -m article_drafts sync [--dry-run]
+    python -m article_drafts publish-status [--dry-run] [--no-fetch]
+    python -m article_drafts ensure-schema [--dry-run]
+
+Progress for `generate` is written to stderr as JSON lines. None of these
+commands publishes anything; publication stays with `python -m publish`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+from .config import load_config
+
+REFUSED = 3
+
+
+def emit(value: dict) -> None:
+    print(json.dumps(value, ensure_ascii=False, default=str))
+
+
+def progress(stage: str) -> None:
+    print(json.dumps({"progress": stage}), file=sys.stderr, flush=True)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="article_drafts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("command", choices=["generate", "availability", "digest", "approve", "revoke", "sync", "publish-status", "ensure-schema"])
+    parser.add_argument("--config")
+    parser.add_argument("--request")
+    parser.add_argument("--page-id")
+    parser.add_argument("--review-digest", default="")
+    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--no-fetch", action="store_true", help="publish-status: read the local checkout instead of fetching origin")
+    args = parser.parse_args(argv)
+    config = load_config(args.config)
+    try:
+        if args.command == "availability":
+            return availability(config, args)
+        if args.command == "generate":
+            return generate(config, args)
+        from .services import Services
+        services = Services(config, with_model=False)
+        db = services.db
+        if args.command in ("digest", "approve", "revoke") and not args.page_id:
+            parser.error("--page-id is required")
+        if args.command == "digest":
+            from .approve import describe
+            emit({"status": "ok", **describe(db, args.page_id)})
+        elif args.command == "approve":
+            from .approve import ApprovalRefused, approve
+            try:
+                emit({"status": "ok", **approve(db, args.page_id, args.review_digest)})
+            except ApprovalRefused as exc:
+                emit({"status": "refused", "code": exc.code, "reason": str(exc)})
+                return REFUSED
+        elif args.command == "revoke":
+            from .approve import revoke
+            emit({"status": "ok", **revoke(db, args.page_id)})
+        elif args.command == "ensure-schema":
+            emit({"status": "ok", **db.ensure_schema(dry_run=args.dry_run)})
+        elif args.command == "sync":
+            from .sync import Syncer
+            results = Syncer(db, config, dry_run=args.dry_run).run()
+            emit({"status": "ok", "dry_run": args.dry_run, "results": results})
+            return 0 if not any(r["action"] in ("conflict", "error") for r in results) else REFUSED
+        elif args.command == "publish-status":
+            from .publish_status import RepoSnapshot, refresh
+            snapshot = RepoSnapshot(Path(config["repo_root"]), fetch=not args.no_fetch)
+            emit({"status": "ok", "dry_run": args.dry_run, "results": refresh(db, Path(config["repo_root"]), dry_run=args.dry_run, snapshot=snapshot)})
+        return 0
+    except BlockingIOError:
+        emit({"status": "deferred", "reason": "Another article job is running. Try again when it finishes."})
+        return 2
+    except Exception as exc:
+        emit({"status": "error", "code": type(exc).__name__, "reason": str(exc)[:500]})
+        return 2
+
+
+def load_request(path: str | None) -> dict:
+    if not path:
+        raise ValueError("--request is required")
+    request = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(request, dict):
+        raise ValueError("The request must be a JSON object")
+    return request
+
+
+def availability(config: dict, args) -> int:
+    from .shared import use_social_drafts
+    use_social_drafts(config)
+    from dotenv import dotenv_values
+    from social_drafts.sources import Project, availability as source_availability
+    request = load_request(args.request) if args.request else {}
+    project = Project.from_request(request.get("project"))
+    has_token = bool(dotenv_values(config["notion_env_path"]).get("NOTION_TOKEN"))
+    result = source_availability(config, project, content_type="article", notion_available=has_token)
+    from .voice import published_articles
+    count = len(published_articles(Path(config["repo_root"])))
+    result["published_content"] = {"available": count > 0, "reason": "" if count else "No published articles were found in the Articles repository."}
+    emit({"status": "ok", "sources": result})
+    return 0
+
+
+def generate(config: dict, args) -> int:
+    from .journal import Journal
+    from .pipeline import generate as run
+    from .services import Services
+    request = load_request(args.request)
+    dry = args.dry_run or bool(request.get("dry_run"))
+    journal = Journal(config["state_directory"], dry_run=dry)
+    try:
+        progress("Connecting to Notion and LM Studio")
+        services = Services(config)
+        report = run(request, services, journal, datetime.now().astimezone(), dry_run=dry, progress=progress)
+        path = journal.report(report, "last-generate-dry-run.json" if dry else "last-generate.json")
+    finally:
+        journal.close()
+    summary = {k: report.get(k) for k in ("status", "reason", "page_id", "url", "title", "summary", "warnings", "outline", "source_counts",
+                                          "skipped_sources", "dry_run")}
+    if dry:
+        summary["body"] = report.get("body")
+    emit({**summary, "report": path})
+    return 0 if report["status"] in ("completed", "dry_run", "outline_ready") else REFUSED
+
+
+if __name__ == "__main__":
+    sys.exit(main())

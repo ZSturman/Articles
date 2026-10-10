@@ -1,0 +1,287 @@
+"""Article generation pipeline with a fake model and fake Notion services."""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+import pytest
+
+from article_drafts.config import DEFAULTS
+from article_drafts.journal import Journal
+from article_drafts.pipeline import generate, parse_request
+from article_drafts.validation import ValidationError, validate_section
+
+NOW = datetime(2026, 10, 10, 12, tzinfo=timezone.utc)
+
+
+def rec(id, facts, kind="commit", strength="recorded", detail=""):
+    return {"id": id, "kind": kind, "strength": strength, "timestamp": "2026-10-09T12:00:00+00:00", "project": "Hue Light Control",
+            "project_key": "hue", "project_ids": [], "facts": facts, "detail": detail}
+
+
+EVIDENCE = [
+    rec("git:hue:1", "Add rotary encoder debounce handling for the ESP32 controller"),
+    rec("git:hue:2", "Render the room name on the SSD1306 OLED display"),
+    rec("worklog:1", "Documented the ESP32, rotary encoder and SSD1306 OLED controller wiring", "work_log", "logged",
+        "Problems: the encoder skipped steps when turned quickly"),
+    rec("project:hue:readme", "A physical Philips Hue controller built with an ESP32, rotary encoder, and OLED display.", "project_info", "documented"),
+]
+NOTES = rec("author-notes", "I wanted a physical dial because reaching for my phone to dim the lights felt wrong.", "author_note", "author-supplied")
+
+
+class FakeModel:
+    def __init__(self, audit_supported=True, bad_number=False):
+        self.audit_supported = audit_supported
+        self.bad_number = bad_number
+        self.calls = []
+
+    def outline(self, context, sections):
+        self.calls.append(("outline", context))
+        ids = [e["id"] for e in context["evidence"]]
+        return {"insufficient_evidence": False, "reason": "", "title": "Building a Physical Hue Dial With an ESP32",
+                "summary": "This article walks through a physical Philips Hue controller built with an ESP32, a rotary encoder, and an OLED display.",
+                "tags": ["ESP32", "Hardware"], "cover_image_id": "",
+                "sections": [{"heading": "Introduction", "purpose": "why", "evidence_ids": ids[:2]},
+                             {"heading": "How the dial works", "purpose": "encoder", "evidence_ids": ids[:3]},
+                             {"heading": "What comes next", "purpose": "remaining", "evidence_ids": ids[2:4]}]}
+
+    def section(self, context, *, words, style, include_code, include_images):
+        self.calls.append(("section", context))
+        heading = "" if context["is_introduction"] else f"## {context['heading']}\n\n"
+        number = " It took 42 hours." if self.bad_number else ""
+        topic = context["heading"].lower()
+        text = (heading + f"In the part about {topic}, I added rotary encoder debounce handling for the ESP32 controller. "
+                f"For {topic}, the room name renders on the SSD1306 OLED display. "
+                f"While working on {topic}, the encoder skipped steps when turned quickly, so the handling matters more than it sounds. "
+                f"This is where {topic} connects to why I wanted a physical dial instead of reaching for my phone." + number +
+                f" The controller wiring behind {topic} is documented alongside the rest of the project so the next change starts from a known state."
+                f" Keeping the handler for {topic} small made it easier to reason about what the dial does when it is turned slowly or quickly,"
+                f" and it kept the display logic for {topic} separate from the input logic so each part can change on its own later.")
+        return {"markdown": text, "image_ids": [],
+                "claims": [{"source_id": e["id"], "quote": e["facts"][:30]} for e in context["evidence"][:2]]}
+
+    def audit(self, context):
+        self.calls.append(("audit", context))
+        return {"supported": self.audit_supported, "specific": True, "unsupported": [] if self.audit_supported else ["invented"], "reason": ""}
+
+
+class FakeServices:
+    def __init__(self, records=None, model=None, existing=None):
+        self.config = {**DEFAULTS, "minimum_evidence_records": 3, "minimum_evidence_characters": 200}
+        self.records = EVIDENCE + [NOTES] if records is None else records
+        self.model = model or FakeModel()
+        self.existing = existing or []
+        self.created = []
+        self.collected_requests = []
+
+    def collect(self, request, now):
+        self.collected_requests.append(request)
+        return [dict(r) for r in self.records], {"source_counts": {"git_commits": 2}, "warnings": [], "skipped_sources": {}}
+
+    def style(self, text):
+        return {"articles": 9}, [{"title": "Example", "excerpt": "Notion is where almost every project I work on starts."}]
+
+    def existing_articles(self):
+        return self.existing
+
+    def find_created(self, title):
+        return None
+
+    def create_draft(self, **kwargs):
+        self.created.append(kwargs)
+        return {"id": f"new-{len(self.created)}", "url": "https://notion.so/new"}
+
+    def attach_images(self, page_id, images, cover):
+        return []
+
+    def verify_draft(self, page_id):
+        return None
+
+
+REQUEST = {"id": "r1", "type": "article", "sources": ["git_commits", "work_logs", "project_info", "published_content"],
+           "project": {"id": "p1", "title": "Hue Light Control"}, "notes": NOTES["facts"], "tone": "Explain what I learned",
+           "article_options": {"article_type": "project_overview", "length": "short", "include_code": False, "include_images": False,
+                               "outline_first": False}}
+
+
+@pytest.fixture
+def journal(tmp_path):
+    j = Journal(tmp_path / "state")
+    yield j
+    j.close()
+
+
+def test_generated_article_is_saved_as_unapproved_draft(journal):
+    services = FakeServices()
+    report = generate(REQUEST, services, journal, NOW)
+    assert report["status"] == "completed" and report["page_id"] == "new-1"
+    created = services.created[0]
+    assert created["title"] == "Building a Physical Hue Dial With an ESP32" and created["project_ids"] == ["p1"]
+    body = created["body"]
+    assert body.count("## ") == 2 and not body.startswith("#") and body.count("```") % 2 == 0
+
+
+def test_draft_properties_are_unapproved(fake_db):
+    from article_drafts.pipeline import draft_properties
+    props = draft_properties(fake_db, title="T", summary="S", tags=["A"], project_ids=[])
+    assert props["status"] == {"status": {"name": "draft"}} and props["posted"] == {"checkbox": False}
+    assert props["Approval Fingerprint"] == {"rich_text": []}
+
+
+def test_selected_sources_notes_and_tone_reach_generation(journal):
+    services = FakeServices()
+    generate(REQUEST, services, journal, NOW)
+    assert services.collected_requests[0]["sources"] == REQUEST["sources"]
+    outline_context = services.model.calls[0][1]
+    assert outline_context["author_direction"] == "Explain what I learned"
+    assert any(e["id"] == "NOTES" and e["strength"] == "author-supplied" for e in outline_context["evidence"])
+    # The model sees short aliases, never raw record ids (which contain digits that could leak into prose).
+    assert all(e["id"] == "NOTES" or e["id"].startswith("E") for e in outline_context["evidence"])
+    section_context = next(c for kind, c in services.model.calls if kind == "section")
+    assert any(e["id"] == "NOTES" for e in section_context["evidence"])
+    assert section_context["style_example"] is not None
+
+
+def test_style_references_omitted_when_not_selected(journal):
+    services = FakeServices()
+    generate({**REQUEST, "sources": ["git_commits", "work_logs"]}, services, journal, NOW)
+    assert next(c for kind, c in services.model.calls if kind == "section")["style_example"] is None
+
+
+def test_insufficient_evidence_is_reported_without_generating(journal):
+    services = FakeServices(records=[EVIDENCE[0]])
+    report = generate(REQUEST, services, journal, NOW)
+    assert report["status"] == "insufficient_evidence" and services.model.calls == [] and services.created == []
+
+
+def test_unsupported_claims_are_rejected(journal):
+    services = FakeServices(model=FakeModel(audit_supported=False))
+    report = generate(REQUEST, services, journal, NOW)
+    assert report["status"] == "unsupported_claims" and services.created == []
+
+
+def test_invented_numbers_are_rejected(journal):
+    services = FakeServices(model=FakeModel(bad_number=True))
+    report = generate(REQUEST, services, journal, NOW)
+    assert report["status"] == "unsupported_claims" and "42" in report["reason"]
+
+
+def test_duplicate_generation_is_prevented(journal):
+    services = FakeServices()
+    assert generate(REQUEST, services, journal, NOW)["status"] == "completed"
+    again = generate(REQUEST, services, journal, NOW)
+    assert again["status"] == "duplicate_request" and len(services.created) == 1
+
+
+def test_near_duplicate_of_existing_article_is_rejected(journal):
+    existing = [{"title": "Building a Physical Hue Dial With an ESP32", "summary": "old"}]
+    report = generate(REQUEST, FakeServices(existing=existing), journal, NOW)
+    assert report["status"] == "duplicate"
+
+
+def test_outline_first_stops_before_writing(journal):
+    services = FakeServices()
+    request = {**REQUEST, "article_options": {**REQUEST["article_options"], "outline_first": True}}
+    report = generate(request, services, journal, NOW)
+    assert report["status"] == "outline_ready" and services.created == []
+    assert [k for k, _ in services.model.calls] == ["outline"]
+    # Continuing with the (possibly edited) outline writes the article without a new outline call.
+    outline = dict(report["outline"], title="My Edited Title For The Hue Dial")
+    services.model.calls.clear()
+    done = generate({**request, "outline": outline}, services, journal, NOW)
+    assert done["status"] == "completed" and services.created[0]["title"] == "My Edited Title For The Hue Dial"
+    assert "outline" not in [k for k, _ in services.model.calls]
+
+
+def test_too_short_article_is_reported_not_saved(journal):
+    request = {**REQUEST, "article_options": {**REQUEST["article_options"], "length": "medium"}}
+    services = FakeServices()
+    report = generate(request, services, journal, NOW)
+    assert report["status"] == "invalid_article" and services.created == []
+
+
+def test_dry_run_creates_nothing(tmp_path):
+    services = FakeServices()
+    j = Journal(tmp_path / "dry", dry_run=True)
+    try:
+        report = generate(REQUEST, services, j, NOW, dry_run=True)
+    finally:
+        j.close()
+    assert report["status"] == "dry_run" and services.created == [] and report["body"]
+
+
+def test_code_is_rejected_unless_requested_and_copied():
+    evidence = {"git:1": rec("git:1", "Add the encoder handler"), "code:1": rec("code:1", "Excerpt of src/encoder.py", "code_excerpt",
+                                                                                 detail="def on_turn(delta):\n    brightness += delta * STEP")}
+    section = {"markdown": "## Code\n\nThe handler added for the encoder is short and readable for the controller.\n\n```python\ndef on_turn(delta):\n    brightness += delta * STEP\n```\n" + "word " * 30,
+               "claims": [{"source_id": "git:1", "quote": "Add the encoder handler"}], "image_ids": []}
+    with pytest.raises(ValidationError):
+        validate_section(section, index=1, heading="Code", evidence=evidence, include_code=False, image_ids=set())
+    assert "def on_turn" in validate_section(section, index=1, heading="Code", evidence=evidence, include_code=True, image_ids=set())
+    invented = dict(section, markdown=section["markdown"].replace("brightness += delta * STEP", "brightness = compute_new_value()"))
+    with pytest.raises(ValidationError):
+        validate_section(invented, index=1, heading="Code", evidence=evidence, include_code=True, image_ids=set())
+
+
+def test_request_validation():
+    with pytest.raises(ValueError):
+        parse_request({"type": "social"})
+    with pytest.raises(ValueError):
+        parse_request({"type": "article", "article_options": {"length": "epic"}})
+    assert parse_request({"type": "article"})["article_options"]["length"] == "medium"
+
+
+def test_unusable_outline_is_reported(journal):
+    request = {**REQUEST, "article_options": {**REQUEST["article_options"], "length": "long"}}
+    services = FakeServices()
+    report = generate(request, services, journal, NOW)
+    assert report["status"] == "invalid_outline" and services.created == []
+
+
+def test_quotes_match_despite_typographic_differences():
+    evidence = {"E1": rec("git:1", "Render the room name on the SSD1306 OLED display — it's centered")}
+    section = {"markdown": "## Display\n\n" + "The room name is rendered on the SSD1306 OLED display and it stays centered. " * 4,
+               "claims": [{"source_id": "E1", "quote": "render the room  name on the SSD1306 OLED display - it’s centered"}], "image_ids": []}
+    assert validate_section(section, index=1, heading="Display", evidence=evidence, include_code=False, image_ids=set())
+    section["claims"][0]["quote"] = "render the room name on a different display"
+    with pytest.raises(ValidationError) as exc:
+        validate_section(section, index=1, heading="Display", evidence=evidence, include_code=False, image_ids=set())
+    assert "not exact substrings" in str(exc.value)
+
+
+def test_misattributed_quote_is_corrected_and_unverifiable_minority_dropped():
+    evidence = {"E1": rec("a", "Render the room name on the SSD1306 OLED display"), "E2": rec("b", "Debounce the rotary encoder input pins")}
+    text = "## Display\n\n" + "The display shows the room name and the encoder input is debounced for reliable turns. " * 4
+    section = {"markdown": text, "image_ids": [], "claims": [
+        {"source_id": "E1", "quote": "Debounce the rotary encoder input pins"},       # wrong record, exact elsewhere -> corrected
+        {"source_id": "E1", "quote": "Render the room name on the SSD1306 OLED display"},
+        {"source_id": "E2", "quote": "a sentence that appears nowhere in evidence"}]}  # minority -> dropped, reported
+    warnings = []
+    assert validate_section(section, index=1, heading="Display", evidence=evidence, include_code=False, image_ids=set(), warnings=warnings)
+    assert len(warnings) == 1 and "appears nowhere" in warnings[0]
+
+
+def _section(text):
+    return {"markdown": "## Results\n\n" + text, "image_ids": [], "claims": [{"source_id": "E1", "quote": "Render the room name on the SSD1306"}]}
+
+
+def test_numbers_only_reported_by_an_assistant_are_rejected():
+    evidence = {"E1": rec("a", "Render the room name on the SSD1306 OLED display"),
+                "E2": rec("c", "Python checks passed with 141 tests", "conversation", "assistant-reported")}
+    filler = "The display shows the room name clearly and the controller responds when the dial turns. " * 3
+    with pytest.raises(ValidationError) as exc:
+        validate_section(_section(filler + "Python checks passed with 141 tests."), index=1, heading="Results", evidence=evidence,
+                         include_code=False, image_ids=set())
+    assert "assistant session summary" in str(exc.value)
+
+
+def test_commit_hashes_and_copied_sentences_are_rejected():
+    evidence = {"E1": rec("a", "Render the room name on the SSD1306 OLED display")}
+    filler = "The display shows the room name clearly and the controller responds when the dial turns. " * 3
+    with pytest.raises(ValidationError):
+        validate_section(_section(filler + "The commit is b70af8653ed38e28835aec4080090fbc5bed4d52."), index=1, heading="Results",
+                         evidence=evidence, include_code=False, image_ids=set())
+    from article_drafts.validation import sentences
+    avoid = sentences("Notion is where almost every project I work on starts.", 6)
+    with pytest.raises(ValidationError):
+        validate_section(_section(filler + "Notion is where almost every project I work on starts."), index=1, heading="Results",
+                         evidence=evidence, include_code=False, image_ids=set(), avoid_sentences=avoid)

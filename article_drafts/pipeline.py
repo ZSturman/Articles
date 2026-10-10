@@ -1,0 +1,243 @@
+"""Article Drafts pipeline: evidence -> outline -> sections -> validation/audit -> unapproved Notion draft."""
+from __future__ import annotations
+
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Callable
+
+from .generation import ARTICLE_TYPES, LENGTHS
+from .notion import STATUS
+from .validation import ValidationError, duplicate_of, sentences, validate_article, validate_outline, validate_section
+from .voice import STYLE_GUIDE
+
+CODE_SUFFIXES = {".py", ".swift", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".lua", ".rs", ".go", ".java", ".kt", ".rb", ".sh",
+                 ".sql", ".css", ".scss", ".html", ".c", ".cc", ".cpp", ".h", ".hpp", ".m", ".cs", ".yml", ".yaml", ".toml"}
+SECRET_FILE = re.compile(r"(?i)(^|/)(\.env|.*secret.*|.*credential.*|.*\.pem|.*\.key|id_rsa.*)$")
+KIND_ORDER = {"commit": 0, "work_log": 1, "project_info": 2, "code_excerpt": 3, "conversation": 4, "author_note": 5, "image": 6}
+TECHNICAL = {"commit", "work_log", "project_info", "conversation"}
+
+
+def parse_request(request: dict) -> dict:
+    if not isinstance(request, dict) or request.get("type") != "article":
+        raise ValueError("Request must be an article request")
+    options = dict(request.get("article_options") or {})
+    options.setdefault("article_type", "technical_explanation")
+    options.setdefault("length", "medium")
+    if options["article_type"] not in ARTICLE_TYPES:
+        raise ValueError(f"Unknown article type: {options['article_type']}")
+    if options["length"] not in LENGTHS:
+        raise ValueError(f"Unknown length: {options['length']}")
+    for key in ("include_code", "include_images", "outline_first"):
+        options[key] = bool(options.get(key))
+    if not isinstance(request.get("sources", []), list):
+        raise ValueError("sources must be a list")
+    return {**request, "article_options": options}
+
+
+def code_excerpts(records: list[dict], redact: Callable[[str, int], str], limit: int = 4) -> list[dict]:
+    """Short excerpts of files changed by evidenced commits, so code in the article is copied, never invented."""
+    excerpts, seen = [], set()
+    for record in records:
+        if record.get("kind") != "commit" or not record.get("local_path"):
+            continue
+        root = Path(record["local_path"])
+        for relative in record.get("changed_files", []):
+            path = root / relative
+            if len(excerpts) >= limit:
+                return excerpts
+            if relative in seen or path.suffix.lower() not in CODE_SUFFIXES or SECRET_FILE.search(relative):
+                continue
+            try:
+                if not path.is_file() or path.stat().st_size > 200_000:
+                    continue
+                lines = path.read_text(encoding="utf-8", errors="strict").splitlines()[:60]
+            except (OSError, UnicodeDecodeError):
+                continue
+            code = redact("\n".join(lines), 1800)
+            if len(code.strip()) < 40:
+                continue
+            seen.add(relative)
+            excerpts.append({"id": f"code:{len(excerpts) + 1}", "kind": "code_excerpt", "strength": "recorded",
+                             "timestamp": record["timestamp"], "project": record.get("project", ""), "project_key": record.get("project_key", ""),
+                             "project_ids": record.get("project_ids", []), "facts": f"Excerpt of {relative} ({record.get('repository', root.name)})",
+                             "detail": code})
+    return excerpts
+
+
+def evidence_for_model(record: dict, alias: str | None = None) -> dict:
+    """Records are shown to the model under short aliases (E1, NOTES, ...) so ids never leak into prose."""
+    limit = 1800 if record["kind"] == "code_excerpt" else (2500 if record["kind"] == "author_note" else 600)
+    return {"id": alias or record["id"], "kind": record["kind"], "strength": record.get("strength", ""), "project": record.get("project", ""),
+            "facts": record.get("facts", "")[:limit], "detail": record.get("detail", "")[:limit if record["kind"] == "code_excerpt" else 400]}
+
+
+def make_aliases(records: list[dict]) -> dict[str, str]:
+    aliases, n = {}, 0
+    for record in records:
+        if record["kind"] == "author_note":
+            aliases[record["id"]] = "NOTES"
+        elif record["kind"] == "code_excerpt":
+            aliases[record["id"]] = "CODE" + record["id"].split(":")[-1]
+        else:
+            n += 1
+            aliases[record["id"]] = f"E{n}"
+    return aliases
+
+
+def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_run: bool = False,
+             progress: Callable[[str], None] = lambda s: None) -> dict:
+    from social_drafts.logic import request_fingerprint, similarity
+    from social_drafts.sources import redact
+
+    request = parse_request(request)
+    options = request["article_options"]
+    config = services.config
+    fingerprint = request_fingerprint(request)
+    report: dict[str, Any] = {"status": "started", "request_id": request.get("id"), "request_fingerprint": fingerprint, "dry_run": dry_run,
+                              "warnings": [], "options": options}
+    previous = journal.recent(fingerprint, (now - timedelta(hours=24)).isoformat())
+    if previous and not dry_run:
+        return {**report, "status": "duplicate_request", "page_id": previous["page_id"], "title": previous["title"],
+                "reason": "An identical request already created this draft in the last 24 hours."}
+    for pending in journal.pending():
+        page_id = services.find_created(pending["title"])
+        if page_id is None and not dry_run:
+            return {**report, "status": "unresolved_create",
+                    "reason": f"A previous article create ({pending['title']!r}) has an uncertain result. Check Notion before generating again."}
+        journal.resolve_pending(pending["request"], page_id)
+
+    progress("Collecting selected evidence")
+    records, source_report = services.collect(request, now)
+    report.update(source_report)
+    if options["include_code"]:
+        excerpts = code_excerpts(records, redact)
+        records.extend(excerpts)
+        report.setdefault("source_counts", {})["code_excerpts"] = len(excerpts)
+    images = [r for r in records if r["kind"] == "image"] if options["include_images"] else []
+    factual = [r for r in records if r["kind"] in TECHNICAL]
+    notes = [r for r in records if r["kind"] == "author_note"]
+    chars = sum(len(r.get("facts", "")) + len(r.get("detail", "")) for r in factual) + sum(len(r["facts"]) for r in notes)
+    if len(factual) < int(config["minimum_evidence_records"]) and not (factual and notes and chars >= 2 * int(config["minimum_evidence_characters"])) \
+            or chars < int(config["minimum_evidence_characters"]):
+        return {**report, "status": "insufficient_evidence",
+                "reason": f"Only {len(factual)} technical evidence record(s) ({chars} characters) were found for the selected sources. "
+                          "An article needs more grounded material: add sources, widen the project, or add detailed notes."}
+    factual.sort(key=lambda r: r["timestamp"], reverse=True)
+    factual.sort(key=lambda r: KIND_ORDER.get(r["kind"], 9))
+    chosen = factual[: int(config["max_evidence_records"])] + notes
+    if options["include_code"]:
+        chosen += [r for r in records if r["kind"] == "code_excerpt"]
+    aliases = make_aliases(chosen)
+    evidence = {aliases[r["id"]]: r for r in chosen}  # keyed by the alias the model sees
+    image_ids = {r["id"].split(":")[1] for r in images}
+    report["evidence_ids"] = {a: r["id"] for a, r in evidence.items()}
+    report["attempts"] = []
+
+    use_style = "published_content" in request.get("sources", [])
+    profile, examples = services.style(" ".join(r["facts"] for r in chosen)) if use_style else ({}, [])
+    style_text = STYLE_GUIDE + ("\nMeasured from the author's published articles: " + str(profile) if profile else "")
+    length = LENGTHS[options["length"]]
+    base_context = {"article_type": ARTICLE_TYPES[options["article_type"]], "length_words": length["words"],
+                    "author_direction": (request.get("tone") or "").strip() or None,
+                    "project": (request.get("project") or {}).get("title") or "All Projects"}
+
+    if request.get("outline"):
+        outline = request["outline"]
+        for section in outline.get("sections", []):
+            section["evidence_ids"] = [e for e in section.get("evidence_ids", []) if e in evidence] or list(evidence)
+        outline = validate_outline({**outline, "insufficient_evidence": False}, set(evidence), {f"image:{i}" for i in image_ids},
+                                   (1, max(len(outline.get("sections", [])), 1)))
+    else:
+        progress("Planning the outline with LM Studio")
+        context = {**base_context, "evidence": [evidence_for_model(r, a) for a, r in evidence.items()],
+                   "images": [{"id": r["id"], "file": r["facts"]} for r in images],
+                   "style_examples": examples[:1]}
+        try:
+            outline = validate_outline(services.model.outline(context, length["sections"]), set(evidence),
+                                       {r["id"] for r in images}, length["sections"])
+        except ValidationError as exc:
+            if str(exc).startswith("insufficient_evidence"):
+                return {**report, "status": "insufficient_evidence", "reason": str(exc).split(": ", 1)[1]}
+            return {**report, "status": "invalid_outline", "reason": f"The model's outline was not usable: {exc}"}
+    report["outline"] = outline
+    if options["outline_first"] and not request.get("outline"):
+        return {**report, "status": "outline_ready"}
+
+    sections_md: list[str] = []
+    # Style examples teach voice; their sentences must never be copied into the draft.
+    avoid = set().union(*(sentences(e.get("excerpt", ""), 6) for e in examples)) if examples else set()
+    per_section = max(150, (sum(length["words"]) // 2) // max(1, len(outline["sections"])))
+    headings = [s["heading"] for s in outline["sections"]]
+    for index, section in enumerate(outline["sections"]):
+        progress(f"Writing section {index + 1} of {len(outline['sections'])}: {section['heading']}")
+        cited = {i: evidence[i] for i in section["evidence_ids"] if i in evidence}
+        cited.update({a: r for a, r in evidence.items() if r["kind"] in ("author_note", "code_excerpt")})
+        context = {**base_context, "title": outline["title"], "outline": headings, "is_introduction": index == 0,
+                   "heading": section["heading"], "purpose": section["purpose"], "is_last_section": index == len(headings) - 1,
+                   "evidence": [evidence_for_model(r, a) for a, r in cited.items()],
+                   "images": [{"id": r["id"].split(":")[1], "file": r["facts"]} for r in images],
+                   "style_example": examples[index % len(examples)] if examples else None}
+        markdown, feedback = None, None
+        for attempt in range(3):
+            result = None
+            try:
+                result = services.model.section({**context, "previous_attempt_problem": feedback}, words=per_section, style=style_text,
+                                                include_code=options["include_code"], include_images=options["include_images"])
+                notes_for_section: list[str] = []
+                candidate = validate_section(result, index=index, heading=section["heading"], evidence=cited,
+                                             include_code=options["include_code"], image_ids=image_ids, warnings=notes_for_section,
+                                             avoid_sentences=avoid)
+                progress(f"Auditing section {index + 1}")
+                audit = services.model.audit({"section": candidate, "evidence": [evidence_for_model(r, a) for a, r in cited.items()]})
+                if not (audit.get("supported") and audit.get("specific")):
+                    raise ValidationError(f"Section {index + 1} failed the factual audit: " + "; ".join(audit.get("unsupported") or [audit.get("reason", "")])[:400])
+                markdown = candidate
+                report["warnings"].extend(notes_for_section)
+                break
+            except ValidationError as exc:
+                feedback = str(exc)
+                report["warnings"].append(f"Retried section {index + 1}: {feedback}")
+                report["attempts"].append({"section": index + 1, "problem": feedback, "output": result})
+        if markdown is None:
+            return {**report, "status": "unsupported_claims",
+                    "reason": f"Section {index + 1} ({section['heading']}) could not be written from the evidence without unsupported claims: {feedback}"}
+        sections_md.append(markdown)
+        avoid |= sentences(markdown)
+
+    body = "\n\n".join(sections_md).strip() + "\n"
+    try:
+        report["warnings"].extend(validate_article(body, length["words"]))
+    except ValidationError as exc:
+        return {**report, "status": "invalid_article", "reason": str(exc)}
+    progress("Checking for duplicate articles")
+    duplicate = duplicate_of(outline["title"], outline["summary"], body, services.existing_articles(), float(config["dedup_similarity"]), similarity)
+    if duplicate:
+        return {**report, "status": "duplicate", "reason": f"The draft is too similar to the existing article {duplicate!r}; nothing was created."}
+    report.update({"title": outline["title"], "summary": outline["summary"], "tags": outline["tags"], "body": body})
+    if dry_run:
+        return {**report, "status": "dry_run"}
+
+    progress("Saving the unapproved draft to Notion")
+    created_at = datetime.now(timezone.utc).isoformat()
+    journal.reserve(fingerprint, outline["title"], created_at)
+    project_ids = [(request.get("project") or {}).get("id")] if (request.get("project") or {}).get("id") else []
+    page = services.create_draft(title=outline["title"], summary=outline["summary"], tags=outline["tags"], project_ids=project_ids, body=body)
+    journal.created(fingerprint, page["id"])
+    used_images = sorted(set(re.findall(r"\[\[image:(\d+)\]\]", body)))
+    cover = outline.get("cover_image_id", "")
+    if used_images or cover:
+        progress("Uploading images")
+        by_number = {r["id"].split(":")[1]: r for r in images}
+        report["warnings"].extend(services.attach_images(page["id"], {n: by_number[n] for n in used_images if n in by_number},
+                                                         by_number.get(cover.split(":")[-1]) if cover else None))
+    services.verify_draft(page["id"])
+    journal.record(fingerprint, created_at, "completed", page["id"], outline["title"])
+    return {**report, "status": "completed", "page_id": page["id"], "url": page.get("url", ""), "body": None}
+
+
+def draft_properties(db, *, title: str, summary: str, tags: list[str], project_ids: list[str]) -> dict:
+    """Generated drafts are always unapproved: status draft, no fingerprint, posted false."""
+    props = db.props(title=title, summary=summary, tags=tags, projects=project_ids, status=STATUS["draft"], posted=False,
+                     approval="", sync="Not Synced", publishing="Not Published")
+    return props
