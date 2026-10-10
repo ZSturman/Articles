@@ -16,6 +16,8 @@ CODE_SUFFIXES = {".py", ".swift", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".lua", 
 SECRET_FILE = re.compile(r"(?i)(^|/)(\.env|.*secret.*|.*credential.*|.*\.pem|.*\.key|id_rsa.*)$")
 KIND_ORDER = {"commit": 0, "work_log": 1, "project_info": 2, "code_excerpt": 3, "conversation": 4, "author_note": 5, "image": 6}
 TECHNICAL = {"commit", "work_log", "project_info", "conversation"}
+# Same destinations as the existing articles; the publisher posts only to platforms with configured credentials.
+DEFAULT_DESTINATIONS = ("DEV", "Hashnode", "Medium")
 
 
 def parse_request(request: dict) -> dict:
@@ -244,5 +246,5 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
 def draft_properties(db, *, title: str, summary: str, tags: list[str], project_ids: list[str]) -> dict:
     """Generated drafts are always unapproved: status draft, no fingerprint, posted false."""
     props = db.props(title=title, summary=summary, tags=tags, projects=project_ids, status=STATUS["draft"], posted=False,
-                     approval="", sync="Not Synced", publishing="Not Published")
+                     approval="", sync="Not Synced", publishing="Not Published", platform=list(DEFAULT_DESTINATIONS))
     return props
