@@ -2,12 +2,14 @@
 
 import argparse
 import logging
+import os
 import sys
 import time
 from datetime import date
 from pathlib import Path
 
 from . import config
+from .approval import approval_status
 from .discover import Article, discover_articles, ensure_published_at
 from .platforms import PublishResult, get_platform_registry
 from .state import PublishState
@@ -120,19 +122,32 @@ def is_already_posted(article: Article, state: PublishState) -> bool:
     return has_frontmatter_published_at(article) or state.is_published_anywhere(article.slug)
 
 
+def report_blocked(slug: str, reason: str) -> None:
+    """Make an approval refusal visible locally and as a GitHub Actions annotation."""
+    logger.warning("%s — not published: %s", slug, reason)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning title=Article not approved::{slug}: {reason}")
+
+
 def filter_due_articles(
     articles: list[Article],
     state: PublishState,
     limit: int | None = None,
 ) -> list[Article]:
-    """Select ready, unpublished articles due by publishAfter, oldest date first."""
-    due = [
-        article
-        for article in articles
-        if article.is_ready_to_post
-        and article.is_due_to_publish()
-        and not is_already_posted(article, state)
-    ]
+    """Select ready, explicitly approved, unpublished articles due by publishAfter, oldest date first.
+
+    Unapproved or stale-approval articles are reported and never consume a
+    --limit slot, so they cannot block an approved article.
+    """
+    due = []
+    for article in articles:
+        if not (article.is_ready_to_post and article.is_due_to_publish() and not is_already_posted(article, state)):
+            continue
+        approved, reason = approval_status(article)
+        if not approved:
+            report_blocked(article.slug, reason)
+            continue
+        due.append(article)
     due.sort(key=lambda article: (article.publish_after, article.slug))
 
     if limit is None:
@@ -150,10 +165,10 @@ def handle_preview(articles: list[Article], platforms: list[str]):
             body = transform_for_platform(article, platform)
             tags = tags_for_platform(article, platform)
             cover = cover_image_url(article)
-            ready = article.is_ready_to_post
+            ready, approval_reason = approval_status(article)
             print(f"\n{'='*72}")
             print(f"  Article:   {article.slug}")
-            print(f"  Status:    {article.status}{'  ✓ will publish' if ready else '  ✗ skipped (not ready)'}")
+            print(f"  Status:    {article.status}{'  ✓ approved' if ready else '  ✗ ' + approval_reason}")
             print(f"  Platform:  {platform}")
             print(f"  Title:     {article.title}")
             print(f"  Canonical: {article.canonical_url}")
@@ -170,9 +185,11 @@ def handle_dry_run(articles: list[Article], platforms: list[str], state: Publish
     for article in articles:
         content_hash = state.content_hash(article.index_path)
         ready = article.is_ready_to_post
+        approved, approval_reason = approval_status(article)
         print(f"\n--- {article.slug} ---")
         print(f"  Title:     {article.title}")
-        print(f"  Status:    {article.status}{'  ✓ will publish' if ready else '  ✗ skipped (not ready)'}")
+        print(f"  Status:    {article.status}{'  ✓ ready' if ready else '  ✗ skipped (not ready)'}")
+        print(f"  Approval:  {'✓ approved for this exact content' if approved else '✗ ' + approval_reason}")
         print(f"  Due:       {article.publish_after.isoformat() if article.publish_after else '(none)'}")
         print(f"  Posted:    {'yes' if is_already_posted(article, state) else 'no'}")
         print(f"  Canonical: {article.canonical_url}")
@@ -187,7 +204,9 @@ def handle_dry_run(articles: list[Article], platforms: list[str], state: Publish
             changed = state.needs_update(article.slug, content_hash)
             tags = tags_for_platform(article, platform)
 
-            if not published:
+            if (not published or changed) and not approved:
+                print(f"  [{platform}] Blocked — requires explicit approval of this content")
+            elif not published:
                 print(f"  [{platform}] Would CREATE new post (tags: {', '.join(tags) or 'none'})")
             elif changed:
                 existing_id = state.get_platform_id(article.slug, platform)
@@ -214,6 +233,7 @@ def publish_article(
         return []
 
     errors = []
+    approved, approval_reason = approval_status(article)
     content_hash = state.content_hash(article.index_path)
     publish_date = date.today().isoformat()
     published_at_processed = bool(str(article.raw_frontmatter.get("publishedAt", "")).strip())
@@ -225,6 +245,13 @@ def publish_article(
 
         if published and not changed and not force:
             logger.info("[%s] %s — already published, no changes", platform, article.slug)
+            continue
+
+        # Every create, scheduled publish, forced republish, and update needs
+        # explicit approval of exactly this content. Not counted as an error,
+        # so already-confirmed platform results are still saved and committed.
+        if not approved:
+            report_blocked(f"[{platform}] {article.slug}", approval_reason)
             continue
 
         body = transform_for_platform(article, platform)
