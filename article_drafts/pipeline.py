@@ -159,9 +159,9 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                    "images": [{"id": r["id"], "file": r["facts"]} for r in images],
                    "style_examples": examples[:1]}
         outline, problem = None, None
-        for attempt in range(2):
-            raw = services.model.outline({**context, "previous_attempt_problem": problem}, length["sections"])
+        for attempt in range(3):
             try:
+                raw = services.model.outline({**context, "previous_attempt_problem": problem}, length["sections"])
                 outline = validate_outline(raw, set(evidence), {r["id"] for r in images}, length["sections"])
                 break
             except ValidationError as exc:
@@ -169,7 +169,7 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                     return {**report, "status": "insufficient_evidence", "reason": str(exc).split(": ", 1)[1]}
                 problem = str(exc)
                 report["warnings"].append(f"Retried outline: {problem}")
-                report["attempts"].append({"section": "outline", "problem": problem, "output": raw})
+                report["attempts"].append({"section": "outline", "problem": problem, "output": locals().get("raw")})
         if outline is None:
             return {**report, "status": "invalid_outline", "reason": f"The model's outline was not usable: {problem}"}
     report["outline"] = outline
@@ -193,7 +193,7 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                    "images": [{"id": r["id"].split(":")[1], "file": r["facts"]} for r in images],
                    "style_example": examples[index % len(examples)] if examples else None,
                    # What earlier sections already said, so this one does not restate it.
-                   "already_written": " ".join(" ".join(sections_md).split()[-350:]) or None}
+                   "already_written": " ".join(" ".join(sections_md).split()[-150:]) or None}
         markdown, feedback = None, None
         for attempt in range(3):
             result = None

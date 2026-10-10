@@ -361,3 +361,18 @@ def test_prose_artifacts_are_rejected(bad):
                "claims": [{"source_id": "E1", "quote": "Render the room name on the SSD1306"}]}
     with pytest.raises(ValidationError):
         validate_section(section, index=1, heading="Part", evidence=evidence, include_code=False, image_ids=set())
+
+
+def test_truncated_model_output_is_retried_not_fatal(journal):
+    model = FakeModel()
+    original = model.section
+    calls = []
+
+    def section(context, **kw):
+        calls.append(1)
+        if len(calls) == 2:
+            raise ValidationError("Model response for article_section was incomplete (finish_reason=length)")
+        return original(context, **kw)
+    model.section = section
+    report = generate(REQUEST, FakeServices(model=model), journal, NOW)
+    assert report["status"] == "completed" and any("finish_reason=length" in w for w in report["warnings"])

@@ -119,7 +119,8 @@ class ArticleModel:
         raw = self.client._retry("POST", f"{self.endpoint}/chat/completions", body)
         choice = raw["choices"][0]
         if choice.get("finish_reason") not in ("stop", "eos"):
-            raise ValueError(f"Model response for {name} was incomplete (finish_reason={choice.get('finish_reason')}); "
+            from .validation import ValidationError  # retried like any other unusable output
+            raise ValidationError(f"Model response for {name} was incomplete (finish_reason={choice.get('finish_reason')}); "
                              "the LM Studio context may be too small for this request")
         return self.strict_object(choice["message"]["content"])
 
