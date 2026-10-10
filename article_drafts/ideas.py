@@ -147,7 +147,7 @@ def candidates(records: list[dict], projects: list[dict], telemetry: dict[str, s
         reason = None
         if len(all_days) < int(config["idea_min_days"]) or span < int(config["idea_min_span_days"]):
             reason = f"active on {len(all_days)} day(s) over {span} day(s)"
-        elif len(content) < 3 or len(content_days) < 2:
+        elif len(content) < int(config["idea_min_content_records"]) or len(content_days) < 2:
             reason = ("only activity counts since " + covered["title"] if covered else "the logs record activity but not what was done")
         if reason:
             if len(all_days) >= 2:  # one-off activity is not worth explaining
@@ -275,6 +275,8 @@ def suggest(services: Any, now: datetime, *, lookback_days: int | None = None, l
                 "key": digest([project["id"], idea["title"].casefold()])[:16],
                 "project": {k: project.get(k, "") for k in ("id", "title", "slug", "local_directory", "repo_roots")},
                 "title": idea["title"], "angle": idea["angle"], "article_type": idea["article_type"], "why": idea["why"],
+                # Thin threads support a short article; asking for more only gets sections left out for lack of evidence.
+                "length": "short" if len(candidate["records"]) < int(config["idea_medium_min_records"]) else "medium",
                 "evidence": [{"id": r["id"], "date": day(r), "kind": r["kind"], "text": content_text(r)[:240]} for r in cited],
                 "evidence_ids": [r["id"] for r in cited],
                 "first_date": first, "last_date": max(day(r) for r in cited),

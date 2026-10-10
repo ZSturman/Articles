@@ -14,7 +14,7 @@ from article_drafts.pipeline import generate, parse_request
 from article_drafts.validation import ValidationError
 from tests.test_article_generation import FakeServices, NOW
 
-CONFIG = {**DEFAULTS}
+CONFIG = {**DEFAULTS, "idea_min_content_records": 3}  # the fixtures are deliberately small
 PROJECT = {"id": "p-1", "title": "Hue Light Control", "slug": "hue", "local_directory": "/w/Projects/Hue Light Control", "repo_roots": "",
            "one_liner": "A physical dial for Philips Hue lights because reaching for a phone to dim them felt wrong.", "summary": ""}
 OTHER = {"id": "p-2", "title": "Weather App", "slug": "", "local_directory": "/w/Projects/Weather App", "repo_roots": "", "one_liner": "", "summary": ""}
@@ -156,6 +156,7 @@ def test_suggest_retries_and_returns_a_prefilled_request_shape():
     assert idea["project"]["id"] == "p-1" and idea["article_type"] == "case_study"
     assert idea["evidence_ids"] == ["worklog:1", "git:hue:1", "git:hue:2"]
     assert idea["lookback_days"] == 40 and idea["first_date"] == "2026-09-01"
+    assert idea["length"] == "short"  # four records of substance
     assert idea["sources"] == ["work_logs", "git_commits", "claude", "project_info", "published_content"]
     assert idea["why"]["source"] == "your request to an AI assistant"
     assert any(e["kind"] == "project_info" for e in model.contexts[0]["evidence"])
@@ -204,3 +205,10 @@ def test_idea_angle_and_records_lead_the_outline(tmp_path):
     assert report["evidence_ids"]["E1"] == "project:hue:readme"
     plain = generate(article_request(), FakeServices(), Journal(tmp_path / "b", dry_run=True), NOW, dry_run=True)
     assert plain["request_fingerprint"] != report["request_fingerprint"]
+
+
+def test_default_minimum_rejects_a_three_record_thread():
+    sparse = [r for r in RECORDS if r["id"] in ("worklog:1", "git:hue:1", "claude:1")] + [
+        rec("worklog:9", "work_log", "2026-09-25", "Hue Light Control\nUsed Finder.", project_ids=["p-1"])]
+    found, skipped = candidates(sparse, [PROJECT], {}, [], DEFAULTS)
+    assert found == [] and skipped[0]["reason"] == "the logs record activity but not what was done"

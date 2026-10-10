@@ -45,6 +45,9 @@ DEFAULTS: dict[str, Any] = {
     # Every project that passes the evidence checks is worth asking about; this only bounds a refresh's run time.
     "idea_max_projects": 12,
     "idea_records_per_project": 16,
+    "idea_medium_min_records": 10,
+    # Fewer substantive records than this could not fill even a short article in testing.
+    "idea_min_content_records": 4,
     "telemetry_command": "",
     "telemetry_limit": 30000,
     "telemetry_timeout_seconds": 120,

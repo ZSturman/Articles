@@ -27,7 +27,8 @@ PERSONAL = re.compile(r"(?i)\bI (?:[a-z]+ ){0,2}?(?:wanted|want|needed|hoped|wis
                       # The author's reasoning or perceptions, which only the author can state.
                       r"\bI (?:do not|don't|did not|didn't) (?:want|need|like|enjoy)\b|\bI (?:realized|realised)\b|"
                       r"\b(?:led|prompted|pushed|drove|inspired|motivated) me to\b|\bmade me (?:\w+ )?(?:rethink|realize|want|decide)\b|"
-                      r"\b(?:which|that) is why I\b|\b(?:felt|feels|feel) (?:like|less|more|too|slow|sluggish|clunky|heavy|awkward|broken|tedious)\b|"
+                      r"\b(?:which|that) is why I\b|\bfelt\b|\b(?:feels|feel) (?:like|less|more|too|slow|sluggish|clunky|heavy|awkward|broken|tedious)\b|"
+                      r"\b(?:find|found|finding) myself\b|\bstruggl\w*|"
                       r"\bthe (?:main |real |whole )?(?:goal|aim|point) (?:is|was) to\b|"
                       r"\bI (?:often|always|usually|kept) find(?:ing)? myself\b|\bfrustrat\w*")
 QUALIFIER = re.compile(r"(?i)\b(?:seems?|seemed|appears?|appeared|suggests?|suggested|likely|probably|presumably|points? to|pointed to|"
@@ -86,18 +87,21 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in CONTENT_WORD.findall(loose(text)) if w not in FUNCTION}
 
 
-def backed_by_notes(sentence: str, notes_text: str) -> bool:
-    """A personal statement must be the author's notes in other words, not an extension of them."""
-    words = _stems(PERSONAL.sub(" ", sentence))
-    return not words or len(words & _stems(notes_text)) >= 0.5 * len(words)
+def backed_by_notes(sentence: str, notes_text: str, project_names: str = "") -> bool:
+    """A personal statement must be the author's notes in other words, not an extension of them.
+    The project's own name says nothing about motive, so it counts on neither side."""
+    names = _stems(project_names)
+    words = _stems(PERSONAL.sub(" ", sentence)) - names
+    return not words or len(words & (_stems(notes_text) - names)) >= 0.5 * len(words)
 
 
 QUOTE_MARKS = str.maketrans({"\u2018": "'", "\u2019": "'", "\u201c": '"', "\u201d": '"', "\u2013": "-", "\u2014": "-", "\u00a0": " "})
 
 
 def loose(text: str) -> str:
-    """Whitespace, quote-mark, dash, and case differences are not content differences."""
-    return re.sub(r"\s+", " ", (text or "").translate(QUOTE_MARKS)).strip().casefold()
+    """Whitespace, quote-mark, dash, case, and Markdown table/emphasis characters are not content differences."""
+    text = re.sub(r"[|*`]+", " ", (text or "").translate(QUOTE_MARKS))
+    return re.sub(r"\s+", " ", text).strip().casefold()
 
 
 def quoted_in(quote: str, source: str) -> bool:
@@ -153,7 +157,7 @@ def check_perspective(markdown: str, *, index: int, evidence: dict[str, dict], c
             elif not cites_notes:
                 offending.append(text)
                 reason = reason or f"states the author's perspective without citing NOTES for it: {text!r}"
-            elif not backed_by_notes(text, notes_text):
+            elif not backed_by_notes(text, notes_text, " ".join({e.get("project", "") for e in evidence.values()})):
                 offending.append(text)
                 reason = reason or f"goes beyond what the author's notes say: {text!r}. Use only what NOTES states"
             continue

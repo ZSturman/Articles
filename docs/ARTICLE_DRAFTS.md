@@ -37,6 +37,7 @@ from the config file (`DEFAULT_CONFIG_PATH`), which can override any key. `--con
 | `lm_studio_endpoint`, `lm_studio_model` | `http://localhost:1234/v1`, `google/gemma-4-12b-qat` | Local model only (loopback enforced) |
 | `sync_commit` / `sync_push` | `true` / `false` | Commit synced articles locally; push only when enabled |
 | `idea_lookback_days`, `idea_min_days`, `idea_min_span_days` | `60`, `3`, `7` | Idea window, and how recurring a project's activity must be to qualify |
+| `idea_min_content_records`, `idea_medium_min_records` | `4`, `10` | Substantive records an idea needs, and how many before it suggests medium rather than short |
 | `idea_max_projects` | `12` | Upper bound on projects the model is asked about per refresh (every qualifying project, normally) |
 | `telemetry_command` | blank | Telemetry's read-only `export-social-evidence`, used only to count active days |
 | `state_directory` | `article-drafts` beside the config file | Journal, locks, last reports, sync state |
@@ -131,7 +132,7 @@ read-only: it never writes to Notion, and the result is cached in
 2. **Grouping**: records are matched to Notion projects by relation, by the
    project's **Local Directory** or **repo roots**, or by folder name.
 3. **Qualifying**: a project must be active on at least 3 days spread over at
-   least 7. It also needs 3 records that say what was done, from 2 different
+   least 7. It also needs 4 records that say what was done, from 2 different
    days. Work-log lines that only list apps or changed-file counts don't count,
    and neither do trivial commits or assistant error replies.
 4. **Existing articles**: if an article is already linked to the project, or

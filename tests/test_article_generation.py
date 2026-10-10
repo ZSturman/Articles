@@ -572,7 +572,8 @@ def test_a_mostly_unsupported_section_is_left_out_not_trimmed(tmp_path):
 @pytest.mark.parametrize("text", ["These limitations led me to rethink the architecture.", "I realized the queue was the problem.",
                                   "The app felt less responsive when it waited on the network.", "I do not want my data leaving my machine.",
                                   "That is why I moved the files.", "I also wanted fewer API calls.",
-                                  "Most existing tools felt like task lists.", "The goal is to decide what to do next."])
+                                  "Most existing tools felt like task lists.", "The goal is to decide what to do next.",
+                                  "I found myself struggling to keep track of my work.", "My workflow often felt tied to the network."])
 def test_reasoning_and_perceptions_speak_for_the_author(text):
     with pytest.raises(ValidationError, match="has not provided"):
         check_perspective(text, index=0, evidence=FACTS, claims=[], perspective="qualified_inference")
@@ -605,3 +606,19 @@ def test_removal_leaves_no_stray_leading_space():
     from article_drafts.validation import remove_sentences
     assert remove_sentences("Keep this. Drop this. The rest stays.", ["Drop this."]) == "Keep this. The rest stays."
     assert remove_sentences("Drop this. The rest stays.", ["Drop this."]) == "The rest stays."
+
+
+def test_the_project_name_is_not_support_from_the_notes():
+    from article_drafts.validation import PerspectiveError
+    notes = {"NOTES": {**rec("author-notes", "I wanted a better way to organize my projects and less dependence on external services.",
+                             "author_note", "author-supplied"), "project": "Better Projects"}}
+    with pytest.raises(PerspectiveError, match="goes beyond"):
+        check_perspective("This led me to rethink the architecture of Better Projects.", index=0, evidence=notes,
+                          claims=[{"source_id": "NOTES"}], perspective="qualified_inference")
+
+
+def test_quotes_may_drop_markdown_table_pipes_but_not_words():
+    from article_drafts.validation import quoted_in
+    row = "| Workspace Watcher | Watches macOS filesystem activity, detects active projects |"
+    assert quoted_in("Workspace Watcher Watches macOS filesystem activity", row)
+    assert not quoted_in("Workspace Watcher Watches all filesystem activity", row)
