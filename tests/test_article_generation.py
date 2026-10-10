@@ -237,7 +237,7 @@ def test_dry_run_creates_nothing(tmp_path):
 def test_code_is_rejected_unless_requested_and_copied():
     evidence = {"git:1": rec("git:1", "Add the encoder handler"), "code:1": rec("code:1", "Excerpt of src/encoder.py", "code_excerpt",
                                                                                  detail="def on_turn(delta):\n    brightness += delta * STEP")}
-    section = {"markdown": "## Code\n\nThe handler added for the encoder is short and readable for the controller.\n\n```python\ndef on_turn(delta):\n    brightness += delta * STEP\n```\n" + "word " * 30,
+    section = {"markdown": "## Code\n\nThe handler added for the encoder is short and readable for the controller.\n\n```python\ndef on_turn(delta):\n    brightness += delta * STEP\n```\n" + "word " * 30 + "end.",
                "claims": [{"source_id": "git:1", "quote": "Add the encoder handler"}], "image_ids": []}
     with pytest.raises(ValidationError):
         validate_section(section, index=1, heading="Code", evidence=evidence, include_code=False, image_ids=set())
@@ -347,3 +347,17 @@ def test_evidence_wording_may_recur_across_sections():
             + "Each zone shows its own room name on the panel when it is selected. " * 3)
     section = {"markdown": text, "image_ids": [], "claims": [{"source_id": "E1", "quote": "A Mac background node for file flows"}]}
     assert validate_section(section, index=2, heading="Nodes", evidence=evidence, include_code=False, image_ids=set(), earlier=earlier)
+
+
+@pytest.mark.parametrize("bad", ["The app detects chewing [E9] reliably for every meal.",
+                                 "The app detects chewing (source: E9, \"chewing\") reliably.",
+                                 "I used ChatGPT to write the motion filter for the controller.",
+                                 "It is not just about alerts for the controller.",
+                                 "The current state of the project is a native application; e"])
+def test_prose_artifacts_are_rejected(bad):
+    evidence = {"E1": rec("a", "Render the room name on the SSD1306 OLED display")}
+    filler = "The display shows the room name for each zone. The encoder changes brightness in small steps. " * 3
+    section = {"markdown": "## Part\n\n" + filler + "\n\n" + bad, "image_ids": [],
+               "claims": [{"source_id": "E1", "quote": "Render the room name on the SSD1306"}]}
+    with pytest.raises(ValidationError):
+        validate_section(section, index=1, heading="Part", evidence=evidence, include_code=False, image_ids=set())

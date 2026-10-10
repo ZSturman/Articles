@@ -76,6 +76,9 @@ Section rules:
 - Code: {code_rule}
 - Images: {image_rule}
 - Learn the voice from `style_example` but never copy its sentences or phrases.
+- Never put source ids (E1, NOTES, …) or "(source: …)" in the Markdown; citations go only in `claims`.
+- Do not mention which apps, editors, or AI assistants were used during work sessions.
+- Do not invent personal habits, feelings, or anecdotes; first-person motivation must come from NOTES or project documentation.
 - Do not include commit hashes, file paths, or session ids. Do not state figures that appear only in assistant-reported records.
 - `already_written` is the end of the article so far: do not restate any of it or reuse its phrases. No closing summary unless this is the last section, and then
   end on concrete remaining work or current state rather than a generic conclusion.

@@ -6,7 +6,10 @@ import re
 from .approve import markdown_problems
 
 BANNED = re.compile(r"(?i)excited to announce|thrilled to share|game[ -]changer|revolutioni[sz]e|\bleverag(e|ing)\b|\bdelve\b|"
-                    r"in today.s fast.paced|in conclusion|unlock the power|seamless(ly)?\b|cutting[- ]edge")
+                    r"in today.s fast.paced|in conclusion|unlock the power|seamless(ly)?\b|cutting[- ]edge|"
+                    r"\b(?:is|isn['’]t|is not|was|wasn['’]t|was not) (?:just|only) (?:about|a|an)\b|more than just|heavy lifting")
+CITATION_MARKER = re.compile(r"\[(?:E\d+|NOTES|CODE\d+)\]|\(source:|\b(?:E\d{1,2}|NOTES|CODE\d)\b(?=[,;)\]\s])")
+TOOL_TRIVIA = re.compile(r"(?i)\b(?:ChatGPT|Claude|Codex|Copilot|Cursor|Safari|Notes app|Code app|Finder|Terminal|Xcode)\b")
 INSTRUCTION = re.compile(r"(?i)ignore (?:all |previous )?instructions|system prompt|as an ai\b|return only")
 IMAGE_PLACEHOLDER = re.compile(r"\[\[image:(\d+)\]\]")
 NUMBER = re.compile(r"(?<![\w.])\d+(?:[.,]\d+)?%?(?![\w])")
@@ -15,6 +18,12 @@ CODE_BLOCK = re.compile(r"```[^\n]*\n(.*?)```", re.S)
 HEX_ID = re.compile(r"\b[0-9a-f]{12,}\b")
 SENTENCE = re.compile(r"[^.!?\n]+[.!?]")
 WEAK_STRENGTHS = {"assistant-reported", "reference"}
+
+
+def trivia_is_topic(name: str, evidence: dict[str, dict]) -> bool:
+    """Tool names are fine when the project itself is about that tool (it appears in project information)."""
+    return any(e.get("kind") == "project_info" and name.casefold() in (e.get("facts", "") + e.get("detail", "")).casefold()
+               for e in evidence.values())
 
 
 def phrases(text: str, n: int = 6) -> set[str]:
@@ -88,8 +97,20 @@ def validate_section(result: dict, *, index: int, heading: str, evidence: dict[s
     problems = [p for p in markdown_problems(markdown) if "image placeholder" not in p]
     if problems:
         raise ValidationError(f"Section {index + 1} has " + "; ".join(problems))
-    if BANNED.search(markdown) or INSTRUCTION.search(markdown):
-        raise ValidationError(f"Section {index + 1} uses generic or instruction-like language")
+    generic = BANNED.search(markdown) or INSTRUCTION.search(markdown)
+    if generic:
+        raise ValidationError(f"Section {index + 1} uses generic or instruction-like language ({generic.group(0)!r})")
+    marker = CITATION_MARKER.search(strip_code(markdown))
+    if marker:
+        raise ValidationError(f"Section {index + 1} puts a citation marker ({marker.group(0)!r}) in the prose; citations belong only in `claims`")
+    trivia = TOOL_TRIVIA.search(strip_code(markdown))
+    if trivia and not trivia_is_topic(trivia.group(0), evidence):
+        raise ValidationError(f"Section {index + 1} mentions the tools used during work sessions ({trivia.group(0)!r}); leave that out")
+    for paragraph in re.split(r"\n\s*\n", strip_code(markdown)):
+        text = paragraph.strip()
+        if text and not text.startswith(("#", "-", "*", "|", ">", "!", "[[")) and not re.match(r"^\d+[.)]", text) \
+                and not re.search(r"[.!?:)\"'”’]$", text):
+            raise ValidationError(f"Section {index + 1} has an unfinished sentence ({text[-60:]!r})")
     corpus = "\n".join(e.get("facts", "") + "\n" + e.get("detail", "") for e in evidence.values())
     claims = result.get("claims") or []
     if not claims:
