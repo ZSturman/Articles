@@ -130,7 +130,8 @@ def validate_section(result: dict, *, index: int, heading: str, evidence: dict[s
                                   "leave it out or describe the result without the figure")
     if HEX_ID.search(prose_wo_placeholders):
         raise ValidationError(f"Section {index + 1} includes a raw commit hash or identifier; describe the change instead")
-    restated = sorted(phrases(markdown, 7) & phrases(earlier, 7))
+    # Wording taken from the evidence may recur; repeated phrasing of the writer's own is restatement.
+    restated = sorted((phrases(markdown, 7) & phrases(earlier, 7)) - phrases(corpus, 7))
     if len(restated) >= 2:  # one shared technical phrase is normal; repeated wording is restatement
         raise ValidationError(f"Section {index + 1} restates wording from an earlier section ({restated[0]!r}); say something new or leave it out")
     repeated = sentences(markdown) & (avoid_sentences or set())

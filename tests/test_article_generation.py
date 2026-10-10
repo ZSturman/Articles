@@ -338,3 +338,12 @@ def test_restating_earlier_sections_is_rejected():
         validate_section(section, index=2, heading="Next", evidence=evidence, include_code=False, image_ids=set(), earlier=earlier)
     assert "restates wording" in str(exc.value)
     assert validate_section(section, index=2, heading="Next", evidence=evidence, include_code=False, image_ids=set(), earlier="Unrelated text.")
+
+
+def test_evidence_wording_may_recur_across_sections():
+    evidence = {"E1": rec("a", "A Mac background node for file flows and a Pi profile that owns hardware")}
+    earlier = "There is a Mac background node for file flows and a Pi profile that owns hardware in this design."
+    text = ("## Nodes\n\nThe Mac background node for file flows and a Pi profile that owns hardware now report status. "
+            + "Each zone shows its own room name on the panel when it is selected. " * 3)
+    section = {"markdown": text, "image_ids": [], "claims": [{"source_id": "E1", "quote": "A Mac background node for file flows"}]}
+    assert validate_section(section, index=2, heading="Nodes", evidence=evidence, include_code=False, image_ids=set(), earlier=earlier)
