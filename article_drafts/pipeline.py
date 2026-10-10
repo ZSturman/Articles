@@ -214,11 +214,20 @@ def generate(request: dict, services: Any, journal: Any, now: datetime, *, dry_r
                 report["warnings"].append(f"Retried section {index + 1}: {feedback}")
                 report["attempts"].append({"section": index + 1, "problem": feedback, "output": result})
         if markdown is None:
-            return {**report, "status": "unsupported_claims",
-                    "reason": f"Section {index + 1} ({section['heading']}) could not be written from the evidence without unsupported claims: {feedback}"}
+            if index == 0:
+                return {**report, "status": "unsupported_claims",
+                        "reason": f"The introduction could not be written from the evidence without unsupported claims: {feedback}"}
+            # Leave out a section that cannot be grounded; never keep its unverified text.
+            report["warnings"].append(f"Left out section {index + 1} ({section['heading']}): {feedback}")
+            report.setdefault("dropped_sections", []).append(section["heading"])
+            continue
         sections_md.append(markdown)
         avoid |= sentences(markdown)
 
+    if len(sections_md) < 3:
+        return {**report, "status": "unsupported_claims",
+                "reason": f"Only {len(sections_md)} section(s) could be grounded in the evidence; that is not enough for an article. "
+                          + "; ".join(report.get("dropped_sections", []))}
     body = "\n\n".join(sections_md).strip() + "\n"
     try:
         report["warnings"].extend(validate_article(body, length["words"]))

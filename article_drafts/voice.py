@@ -78,14 +78,20 @@ def excerpt(article, words: int) -> str:
     return "\n\n".join(out).strip()
 
 
-def style_examples(articles: list, evidence_text: str, words: int, similarity) -> list[dict]:
-    """Up to two excerpts: the most topically relevant article and a preferred reference."""
+def style_examples(articles: list, evidence_text: str, words: int, similarity, topic_overlap: float = 0.35) -> list[dict]:
+    """Two excerpts chosen for voice, not topic: the preferred references, swapping out any that share the
+    evidence's topic for the least similar other article (a same-topic example gets echoed into the draft)."""
     if not articles:
         return []
-    ranked = sorted(articles, key=lambda a: similarity(evidence_text, a.title + " " + a.summary), reverse=True)
-    chosen = [ranked[0]]
-    preferred = [a for a in articles if a.slug in PREFERRED and a.slug != ranked[0].slug]
-    if preferred:
-        chosen.append(preferred[0])
+    overlap = {a.slug: similarity(evidence_text, a.title + " " + a.summary) for a in articles}
+    unrelated = [a for a in sorted(articles, key=lambda a: overlap[a.slug]) if overlap[a.slug] < topic_overlap]
+    chosen = [a for a in articles if a.slug in PREFERRED and overlap[a.slug] < topic_overlap]
+    for article in unrelated:
+        if len(chosen) >= 2:
+            break
+        if article not in chosen:
+            chosen.append(article)
+    if not chosen:
+        chosen = sorted(articles, key=lambda a: overlap[a.slug])[:1]
     per = max(120, words // len(chosen))
-    return [{"title": a.title, "excerpt": excerpt(a, per)} for a in chosen]
+    return [{"title": a.title, "excerpt": excerpt(a, per)} for a in chosen[:2]]

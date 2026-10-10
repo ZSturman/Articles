@@ -159,6 +159,30 @@ def test_unsupported_claims_are_rejected(journal):
     assert report["status"] == "unsupported_claims" and services.created == []
 
 
+def test_ungroundable_later_section_is_left_out_not_kept(journal):
+    model = FakeModel()
+    original_audit = model.audit
+
+    def audit(context):
+        if "What comes next" in context["section"]:
+            return {"supported": False, "specific": True, "unsupported": ["invented plan"], "reason": ""}
+        return original_audit(context)
+    model.audit = audit
+    model.outline_extra = True
+    original_outline = model.outline
+
+    def outline(context, sections):
+        result = original_outline(context, sections)
+        result["sections"].insert(2, {"heading": "How the display works", "purpose": "display", "evidence_ids": result["sections"][1]["evidence_ids"]})
+        return result
+    model.outline = outline
+    services = FakeServices(model=model)
+    report = generate(REQUEST, services, journal, NOW)
+    assert report["status"] == "completed"
+    assert "What comes next" not in services.created[0]["body"]
+    assert any("Left out section" in w for w in report["warnings"])
+
+
 def test_invented_numbers_are_rejected(journal):
     services = FakeServices(model=FakeModel(bad_number=True))
     report = generate(REQUEST, services, journal, NOW)
