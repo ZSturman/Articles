@@ -48,6 +48,8 @@ NOTION_KEY_MAP = {
 IGNORED_NAMES = {
     ".git", ".github", ".venv", "__pycache__", "node_modules",
     "publish", "public", "build", "dist",
+    # Tooling for Content Manager article drafts; never articles.
+    "article_drafts", "tests", "docs",
 }
 IGNORED_FILES = {
     "README.md", "readme.md", "CHANGELOG.md", "LICENSE.md",

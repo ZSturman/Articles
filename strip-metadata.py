@@ -41,12 +41,19 @@ ALLOWED_FIELDS_LOWER = {
     "publishedat",
     "status",
     "publishafter",
+    # Explicit approval record verified by the publisher (publish/approval.py).
+    # Stripping it would silently withdraw approval before GitHub Actions runs.
+    "approvedfingerprint",
+    "approvedat",
+    "notionpageid",
 }
 
 MARKDOWN_INDEX_NAMES = {"index.md", "index.markdown"}
 IGNORED_NAMES = {
     ".git", ".github", ".venv", "__pycache__", "node_modules",
     "publish", "public", "build", "dist",
+    # Tooling for Content Manager article drafts; never articles.
+    "article_drafts", "tests", "docs",
 }
 
 RESET = "\033[0m"
