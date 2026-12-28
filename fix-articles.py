@@ -46,7 +46,7 @@ NOTION_KEY_MAP = {
 }
 
 IGNORED_NAMES = {
-    "drafts", "archive", "published", "migration-backups",
+    "drafts", "archive", "ideas", "published", "migration-backups",
     ".git", ".github", ".venv", "__pycache__", "node_modules",
     "publish", "public", "build", "dist",
     # Tooling for Content Manager article drafts; never articles.
@@ -131,7 +131,7 @@ def discover_articles(repo_root: Path) -> List[Dict[str, Any]]:
         for entry in sorted(search_root.iterdir(), key=lambda p: p.name.lower()):
             if entry.is_dir() and _is_article_dir(entry):
                 # Old root folders keep only the images that live posts still load.
-                if search_root == repo_root and (repo_root / "published" / entry.name / "index.md").exists():
+                if search_root == repo_root and (public_root / entry.name / "index.md").exists():
                     continue
                 index_path = None
                 for candidate in MARKDOWN_INDEX_NAMES:

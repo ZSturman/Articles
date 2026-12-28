@@ -32,7 +32,7 @@ REQUIRED_FRONTMATTER_FIELDS = ["title", "summary"]
 
 # Directories / files that are never articles
 IGNORED_NAMES = {
-    "drafts", "archive", "published", "migration-backups",
+    "drafts", "archive", "ideas", "published", "migration-backups",
     ".git", ".github", ".venv", "__pycache__", "node_modules",
     "publish", "public", "build", "dist",
     # Tooling for Content Manager article drafts; never articles.
@@ -206,7 +206,7 @@ def discover_articles(repo_root: Path) -> List[Dict[str, Any]]:
             if entry.is_dir() and _is_article_candidate_dir(entry):
                 # Directory-layout article
                 # Old root folders keep only the images that live posts still load.
-                if search_root == repo_root and (repo_root / "published" / entry.name / "index.md").exists():
+                if search_root == repo_root and (public_root / entry.name / "index.md").exists():
                     continue
                 index_path = None
                 for candidate in MARKDOWN_INDEX_NAMES:

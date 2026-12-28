@@ -31,10 +31,13 @@ def migrate(config):
             target.parent.mkdir(parents=True, exist_ok=True)
             index.parent.rename(target)
             results.append({"slug": slug, "action": "moved", "category": target.parent.name})
+        # Renamed, archived or idea-only records were already imported under another path.
+        imported = {str(frontmatter.load(p).get("notionPageId", "")) for name in ("drafts", "archive", "ideas")
+                    for p in (store.root / name).glob("*/index.md")}
         for page in services.db.all_rows():
             article_id = "local-" + page.id.replace("-", "")
             destination = store.root / ("archive" if page.review_decision == "Declined" else "drafts") / article_id
-            if (destination / "index.md").exists():
+            if (destination / "index.md").exists() or page.id.replace("-", "") in imported:
                 results.append({"id": article_id, "action": "already_imported"})
                 continue
             body = services.client.markdown(page.id)

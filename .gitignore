@@ -47,5 +47,6 @@ build/
 # Private editorial workspace and model run records
 /drafts/
 /archive/
+/ideas/
 /.article-editor.lock
 /migration-backups/

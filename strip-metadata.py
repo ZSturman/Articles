@@ -56,7 +56,7 @@ ALLOWED_FIELDS_LOWER = {
 
 MARKDOWN_INDEX_NAMES = {"index.md", "index.markdown"}
 IGNORED_NAMES = {
-    "drafts", "archive", "published", "migration-backups",
+    "drafts", "archive", "ideas", "published", "migration-backups",
     ".git", ".github", ".venv", "__pycache__", "node_modules",
     "publish", "public", "build", "dist",
     # Tooling for Content Manager article drafts; never articles.
