@@ -43,7 +43,7 @@ def repo(tmp_path):
     root = tmp_path / "Articles"
     root.mkdir()
     for slug in ("the-wolf-project-reworking-a-real-world-project",):
-        shutil.copytree(REPO / slug, root / slug)
+        shutil.copytree(REPO / "published" / slug, root / slug)
     (root / ".publish-state.json").write_text((REPO / ".publish-state.json").read_text())
     return root
 

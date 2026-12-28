@@ -1,14 +1,15 @@
 """Article Drafts command line. Every command prints one JSON object on stdout.
 
-    python -m article_drafts generate --request request.json [--dry-run]
+    python -m article_drafts workspace --request action.json
+    python -m article_drafts generate --request phase.json
     python -m article_drafts availability --request request.json
     python -m article_drafts ideas [--lookback-days N] [--limit N] [--no-model] [--cached]
-    python -m article_drafts digest  --page-id <id>
-    python -m article_drafts approve --page-id <id> --review-digest <sha256>
-    python -m article_drafts revoke  --page-id <id>
-    python -m article_drafts sync [--dry-run]
-    python -m article_drafts publish-status [--dry-run] [--no-fetch]
-    python -m article_drafts ensure-schema [--dry-run]
+    python -m article_drafts migrate-notion
+
+workspace: local list/get/context/edit/phase approval/final approval/archive/release.
+generate: the same phase request interface for the Hammerspoon background runner.
+Legacy Notion digest/approve/revoke/ensure-schema commands remain for compatibility.
+Legacy sync/publish-status are safe no-ops after the local cutover.
 
 Progress for `generate` is written to stderr as JSON lines. None of these
 commands publishes anything; publication stays with `python -m publish`.
@@ -46,7 +47,7 @@ def progress(stage: str) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="article_drafts", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("command", choices=["generate", "availability", "ideas", "digest", "approve", "revoke", "sync", "publish-status", "ensure-schema"])
+    parser.add_argument("command", choices=["generate", "availability", "ideas", "digest", "approve", "revoke", "sync", "publish-status", "ensure-schema", "workspace", "migrate-notion"])
     parser.add_argument("--config")
     parser.add_argument("--request")
     parser.add_argument("--page-id")
@@ -60,6 +61,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     config = load_config(args.config)
     try:
+        if args.command == "workspace":
+            from .editor import Editor
+            emit(Editor(config, progress=progress).run(load_request(args.request)))
+            return 0
+        if args.command == "migrate-notion":
+            from .migration import migrate
+            emit(migrate(config))
+            return 0
+        if args.command in ("sync", "publish-status"):
+            # Legacy timers are safe no-ops after the local cutover; never push or publish.
+            emit({"status": "ok", "results": [], "local_workspace": True})
+            return 0
         if args.command == "availability":
             return availability(config, args)
         if args.command == "generate":
@@ -120,8 +133,12 @@ def availability(config: dict, args) -> int:
     from social_drafts.sources import Project, availability as source_availability
     request = load_request(args.request) if args.request else {}
     project = Project.from_request(request.get("project"))
-    has_token = bool(dotenv_values(config["notion_env_path"]).get("NOTION_TOKEN"))
+    has_token = config.get("enable_notion_evidence", False) and bool(dotenv_values(config["notion_env_path"]).get("NOTION_TOKEN"))
     result = source_availability(config, project, content_type="article", notion_available=has_token)
+    if not config.get("enable_notion_evidence", False):
+        result["work_logs"] = {"available": False, "reason": "Optional online Work Logs are disabled. Local evidence works offline."}
+    if project is None:
+        result["project_info"]["reason"] = "Choose a project to include its local README and documentation."
     from .voice import published_articles
     count = len(published_articles(Path(config["repo_root"])))
     result["published_content"] = {"available": count > 0, "reason": "" if count else "No published articles were found in the Articles repository."}
@@ -137,9 +154,9 @@ def ideas(config: dict, args) -> int:
                                                                                      "generated_at": None})
         return 0
     from .ideas import suggest
-    from .services import Services
-    progress("Connecting to Notion" + ("" if args.no_model else " and LM Studio"))
-    services = Services(config, with_model=not args.no_model)
+    from .local_services import LocalServices
+    progress("Reading local project activity" + ("" if args.no_model else " and LM Studio"))
+    services = LocalServices(config, with_model=not args.no_model)
     result = suggest(services, datetime.now().astimezone(), lookback_days=args.lookback_days, limit=args.limit,
                      use_model=not args.no_model, progress=progress)
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -151,32 +168,14 @@ def ideas(config: dict, args) -> int:
 
 
 def generate(config: dict, args) -> int:
-    from .journal import Journal
-    from .pipeline import generate as run
-    from .services import Services
-    from .services import SandboxServices
+    from .editor import Editor
     request = load_request(args.request)
-    dry = args.dry_run or bool(request.get("dry_run"))
-    # Sandbox: real evidence and model, local drafts, no Notion writes. Used to test with simulated author notes.
-    sandbox = bool(request.get("sandbox"))
-    journal = Journal(Path(config["state_directory"]) / "sandbox" if sandbox else config["state_directory"], dry_run=dry)
-    try:
-        progress("Connecting to Notion and LM Studio" + (" (sandbox: nothing is written to Notion)" if sandbox else ""))
-        services = SandboxServices(config) if sandbox else Services(config)
-        report = run(request, services, journal, datetime.now().astimezone(), dry_run=dry, progress=progress)
-        report["sandbox"] = sandbox
-        path = journal.report(report, "last-generate-dry-run.json" if dry else "last-generate.json")
-    finally:
-        journal.close()
-    summary = {k: report.get(k) for k in ("status", "reason", "page_id", "url", "title", "summary", "warnings", "outline", "source_counts",
-                                          "skipped_sources", "dry_run", "context_questions", "interpretations", "dropped_sections")}
-    if sandbox:
-        # Never hand a sandbox id to anything that treats page_id as a Notion page.
-        summary.update(sandbox=True, sandbox_draft=summary.pop("url"), page_id=None, body=report.get("body"))
-    if dry:
-        summary["body"] = report.get("body")
-    emit({**summary, "report": path}, result_file=str(Path(args.request).with_suffix(".result.json")))
-    return 0 if report["status"] in ("completed", "dry_run", "outline_ready") else REFUSED
+    if args.dry_run or request.get("dry_run"):
+        emit({"status": "refused", "code": "local_dry_run", "reason": "Local editorial phases save checkpoints. Use an isolated repo_root configuration for a disposable run; no changes were made."})
+        return REFUSED
+    report = Editor(config, progress=progress).run(request)
+    emit(report, result_file=str(Path(args.request).with_suffix(".result.json")))
+    return 0
 
 
 if __name__ == "__main__":

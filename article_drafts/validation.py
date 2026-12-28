@@ -24,6 +24,7 @@ PERSONAL = re.compile(r"(?i)\bI (?:[a-z]+ ){0,2}?(?:wanted|want|needed|hoped|wis
                       r"disliked|enjoy(?:ed)?|was (?:tired|frustrated|annoyed|curious|excited|worried|unhappy)|got (?:tired|frustrated)|"
                       r"cared about|care about)\b|\bmy (?:main |real |original )?(?:goal|motivation|hope|reason|intention)s? (?:was|is|were|are|here|for)\b|"
                       r"\bmy (?:motivation|frustration)\b|"
+                      r"\b(?:a|the|my) (?:deliberate |personal |conscious )?choice (?:for|because|to)\b|"
                       # The author's reasoning or perceptions, which only the author can state.
                       r"\bI (?:do not|don't|did not|didn't) (?:want|need|like|enjoy)\b|\bI (?:realized|realised)\b|"
                       r"\b(?:led|prompted|pushed|drove|inspired|motivated) me to\b|\bmade me (?:\w+ )?(?:rethink|realize|want|decide)\b|"
@@ -134,7 +135,7 @@ def validate_outline(outline: dict, evidence_ids: set[str], image_ids: set[str],
         heading = (row.get("heading") or "").strip().lstrip("#").strip()
         if not heading or (not ids and i > 0):
             raise ValidationError(f"Outline section {i + 1} has no heading or cites no known evidence")
-        cleaned.append({"heading": heading, "purpose": (row.get("purpose") or "").strip(), "evidence_ids": ids})
+        cleaned.append({"heading": heading, "purpose": (row.get("purpose") or "").strip(), "role": str(row.get("role", "")), "evidence_ids": ids})
     cover = outline.get("cover_image_id") or ""
     return {"title": title, "summary": summary, "tags": tags, "sections": cleaned, "cover_image_id": cover if cover in image_ids else ""}
 

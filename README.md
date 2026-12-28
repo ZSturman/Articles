@@ -1,22 +1,30 @@
 # Articles
 
-Source of truth for articles published to [zachary-sturman.com](https://zachary-sturman.com), [DEV.to](https://dev.to), [Hashnode](https://hashnode.com), and [Medium](https://medium.com).
+Source of truth for articles published to [zacharysturman.com](https://zacharysturman.com), [DEV.to](https://dev.to), [Hashnode](https://hashnode.com), and [Medium](https://medium.com).
 
 ## Repository Structure
 
 ```
-<slug>/
-  index.md          # Article content (Markdown with optional frontmatter)
-  images/           # Optional local images/assets
-publish/            # Cross-poster (GitHub Actions)
-article_drafts/     # Content Manager backend: generation, approval, Notion sync
-tests/              # Offline tests (python -m pytest -q tests)
-docs/               # Article Drafts documentation
+drafts/<id>/       # Private Markdown, images, editorial state and history (Git-ignored)
+archive/           # Declined drafts and old working versions (Git-ignored)
+published/<slug>/  # Public index.md and selected assets (tracked)
+article_drafts/    # Local five-phase editorial backend
+publish/           # Manually approved cross-poster (GitHub Actions)
+tests/             # Offline regression tests
+docs/              # Setup, workflow and validation
 ```
 
-Each article lives in its own folder. The folder name is the slug.
+Each article is a Markdown bundle. Public folder names are stable slugs. Private working drafts and generated media never enter GitHub automatically.
 
 ---
+
+## Generate and review locally
+
+Use **Content Manager → Generate → Article**. Select and inspect context and published voice references; propose, reorder and approve an outline; generate and approve each section; review transitions and overall pacing; propose, generate and place media. Every phase is saved locally. Final **Mark Ready** separately approves the current public payload and asset bytes.
+
+LM Studio generates bounded sections/segments. The ComfyUI adapter reuses the existing local media pipeline without its Notion queue. Article storage and generation work offline with installed models and local evidence. Social posts retain Notion.
+
+See [the local workflow guide](docs/LOCAL_ARTICLES.md) for configuration, backups, checkpoints, release preparation and limitations. Publication is currently paused; the migration never approves, pushes, deploys or publishes anything.
 
 ## Publishing Workflow
 
@@ -24,7 +32,7 @@ A lightweight Python tool that discovers articles from this repo and cross-posts
 
 ### How It Works
 
-1. **Discovery** — Scans the repo root for folders containing `index.md`. Each folder is one article.
+1. **Discovery** — Scans `published/` for public bundles containing `index.md`; legacy root articles remain readable during migration. Private drafts and archives are excluded.
 2. **Frontmatter parsing** — Reads YAML frontmatter for metadata (title, tags, summary, etc.). Unknown keys are ignored. All fields are optional.
 3. **Content transform** — Rewrites relative image paths to GitHub raw URLs, strips the leading H1 (platforms render their own), and adjusts tags per platform constraints.
 4. **Canonical URL** — If `canonical_url` is in frontmatter, it's used as-is. Otherwise, it's auto-derived as `https://zachary-sturman.com/articles/<slug>`.
@@ -54,8 +62,7 @@ series: My Series Name         # DEV.to series (ignored elsewhere)
 
 The publisher only creates, schedules, force-republishes, or updates a post when
 `approvedFingerprint` matches the current publishable content (title, summary,
-tags, cover, canonical URL, series, and body). That value is written by
-`article_drafts sync` after you confirm **Mark Ready** in Content Manager. Any
+tags, cover, canonical URL, series, and body). That value is written by the local approval backend after you confirm **Mark Ready** in Content Manager; it also verifies referenced asset bytes for new approvals. Any
 later edit blocks publication until the new version is approved. Scheduling
 fields (`publishAfter`, `publishedAt`, `updatedAt`) do not affect approval. See
 [docs/ARTICLE_DRAFTS.md](docs/ARTICLE_DRAFTS.md).

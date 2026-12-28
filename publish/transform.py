@@ -64,7 +64,8 @@ def _strip_leading_h1(body: str, title: str) -> str:
 def transform_for_platform(article: Article, platform: str) -> str:
     """Return the article body transformed for a specific platform."""
     body = article.body
-    body = _rewrite_image_urls(body, article.slug)
+    prefix = "published/" + article.slug if article.source_path.parent.name == "published" else article.slug
+    body = _rewrite_image_urls(body, prefix)
     body = _strip_leading_h1(body, article.title)
     return body
 
@@ -94,4 +95,5 @@ def cover_image_url(article: Article) -> str:
         return article.cover_image
     clean_path = article.cover_image.lstrip("./")
     encoded_path = _encode_path(clean_path)
-    return f"{config.github_raw_base()}/{article.slug}/{encoded_path}"
+    prefix = "published/" + article.slug if article.source_path.parent.name == "published" else article.slug
+    return f"{config.github_raw_base()}/{prefix}/{encoded_path}"

@@ -46,6 +46,7 @@ NOTION_KEY_MAP = {
 }
 
 IGNORED_NAMES = {
+    "drafts", "archive", "published", "migration-backups",
     ".git", ".github", ".venv", "__pycache__", "node_modules",
     "publish", "public", "build", "dist",
     # Tooling for Content Manager article drafts; never articles.
@@ -116,6 +117,9 @@ def _is_article_file(entry: Path) -> bool:
 def discover_articles(repo_root: Path) -> List[Dict[str, Any]]:
     articles: List[Dict[str, Any]] = []
     search_roots: List[Path] = []
+    public_root = repo_root / "published"
+    if public_root.is_dir():
+        search_roots.append(public_root)
     articles_dir = repo_root / "articles"
     if articles_dir.exists() and articles_dir.is_dir():
         search_roots.append(articles_dir)

@@ -54,6 +54,12 @@ DEFAULTS: dict[str, Any] = {
     "sync_commit": True,
     "sync_push": False,
     "property_map": {},
+    "enable_notion_evidence": False,
+    "lm_context_tokens": 8192,
+    "editor_chunk_words": 350,
+    "media_pipeline_root": "",
+    "article_media_workflow": "flux2-klein-quality",
+    "media_timeout_seconds": 7300,
 }
 
 

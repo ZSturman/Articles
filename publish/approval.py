@@ -62,7 +62,7 @@ def fingerprint_of(payload: dict) -> str:
 
 def repository_fingerprint(article: "Article") -> str:
     """Fingerprint of what the publisher would actually send for this article."""
-    return fingerprint_of(fingerprint_payload(
+    payload = fingerprint_payload(
         title=article.title,
         summary=article.summary,
         tags=article.tags,
@@ -70,7 +70,13 @@ def repository_fingerprint(article: "Article") -> str:
         canonical_url=article.canonical_url,
         series=article.series,
         body=article.body,
-    ))
+    )
+    if "approvedAssetHashes" in article.raw_frontmatter:
+        from article_drafts.local import assets
+        payload["v"] = 2
+        payload["platforms"] = _tags(article.raw_frontmatter.get("platform", []))
+        payload["assets"] = assets(article.source_path, article.body, article.cover_image)
+    return fingerprint_of(payload)
 
 
 def approval_status(article: "Article") -> tuple[bool, str]:
@@ -80,6 +86,10 @@ def approval_status(article: "Article") -> tuple[bool, str]:
     recorded = str(article.raw_frontmatter.get(APPROVAL_KEY, "") or "").strip()
     if not recorded:
         return False, "no explicit approval recorded (approvedFingerprint is missing); approve it in Content Manager"
-    if recorded != repository_fingerprint(article):
+    try:
+        current = repository_fingerprint(article)
+    except ValueError as exc:
+        return False, str(exc)
+    if recorded != current:
         return False, "content changed after approval (approvedFingerprint no longer matches); approve the current version"
     return True, "approved"

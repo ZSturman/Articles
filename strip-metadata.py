@@ -44,12 +44,19 @@ ALLOWED_FIELDS_LOWER = {
     # Explicit approval record verified by the publisher (publish/approval.py).
     # Stripping it would silently withdraw approval before GitHub Actions runs.
     "approvedfingerprint",
+    "approvedassethashes",
+    "approvaldigest",
+    "articleid",
+    "sitereleaseat",
+    "slug",
+    "canonical_url",
     "approvedat",
     "notionpageid",
 }
 
 MARKDOWN_INDEX_NAMES = {"index.md", "index.markdown"}
 IGNORED_NAMES = {
+    "drafts", "archive", "published", "migration-backups",
     ".git", ".github", ".venv", "__pycache__", "node_modules",
     "publish", "public", "build", "dist",
     # Tooling for Content Manager article drafts; never articles.
@@ -67,7 +74,9 @@ DIM = "\033[2m"
 def discover_article_dirs(repo_root: Path) -> List[Path]:
     """Find all article directories containing an index.md."""
     dirs: List[Path] = []
-    for entry in sorted(repo_root.iterdir(), key=lambda p: p.name.lower()):
+    public_root = repo_root / "published"
+    entries = list(repo_root.iterdir()) + (list(public_root.iterdir()) if public_root.is_dir() else [])
+    for entry in sorted(entries, key=lambda p: p.name.lower()):
         if not entry.is_dir() or entry.name.startswith("."):
             continue
         if entry.name.lower() in {n.lower() for n in IGNORED_NAMES}:

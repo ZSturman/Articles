@@ -118,7 +118,20 @@ def has_frontmatter_published_at(article: Article) -> bool:
     return bool(str(article.raw_frontmatter.get("publishedAt", "")).strip())
 
 
-def is_already_posted(article: Article, state: PublishState) -> bool:
+def selected_destinations(article: Article) -> set[str]:
+    selected = article.raw_frontmatter.get("platform", [])
+    if isinstance(selected, str):
+        selected = [selected]
+    aliases = {"dev": "devto", "dev.to": "devto", "devto": "devto", "hashnode": "hashnode", "medium": "medium"}
+    return {aliases.get(str(p).lower(), str(p).lower()) for p in selected}
+
+
+def is_already_posted(article: Article, state: PublishState, platforms: list[str] | None = None) -> bool:
+    if article.raw_frontmatter.get("siteReleaseAt"):
+        targets = selected_destinations(article)
+        if platforms is not None:
+            targets &= set(platforms)
+        return not targets or all(state.is_published(article.slug, p) for p in targets)
     return has_frontmatter_published_at(article) or state.is_published_anywhere(article.slug)
 
 
@@ -133,6 +146,7 @@ def filter_due_articles(
     articles: list[Article],
     state: PublishState,
     limit: int | None = None,
+    platforms: list[str] | None = None,
 ) -> list[Article]:
     """Select ready, explicitly approved, unpublished articles due by publishAfter, oldest date first.
 
@@ -141,7 +155,7 @@ def filter_due_articles(
     """
     due = []
     for article in articles:
-        if not (article.is_ready_to_post and article.is_due_to_publish() and not is_already_posted(article, state)):
+        if not (article.is_ready_to_post and article.is_due_to_publish() and not is_already_posted(article, state, platforms)):
             continue
         approved, reason = approval_status(article)
         if not approved:
@@ -240,6 +254,11 @@ def publish_article(
     registry = get_platform_registry()
 
     for platform in platforms:
+        if "approvedAssetHashes" in article.raw_frontmatter:
+            allowed = selected_destinations(article)
+            if platform not in allowed:
+                logger.info("[%s] %s — destination was not selected in this approval", platform, article.slug)
+                continue
         published = state.is_published(article.slug, platform)
         changed = state.needs_update(article.slug, content_hash)
 
@@ -344,7 +363,7 @@ def main():
         logger.info("Ready to publish: %s", ", ".join(a.slug for a in ready))
 
     if args.due_only:
-        articles = filter_due_articles(articles, state, args.limit)
+        articles = filter_due_articles(articles, state, args.limit, resolve_platforms(args.platform))
         if articles:
             logger.info("Due to publish now: %s", ", ".join(a.slug for a in articles))
         else:

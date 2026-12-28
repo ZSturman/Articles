@@ -109,7 +109,9 @@ def discover_articles(repo_root: Path, slugs: list[str] | None = None) -> list[A
     If slugs is provided, only discover those specific articles.
     """
     articles = []
-    candidates = sorted(repo_root.iterdir()) if slugs is None else [repo_root / s for s in slugs]
+    public_root = repo_root / "published"
+    legacy = [p for p in sorted(repo_root.iterdir()) if p.name not in ("drafts", "archive", "published")]
+    candidates = (list(sorted(public_root.iterdir())) if public_root.is_dir() else []) + legacy if slugs is None else [public_root / s if (public_root / s).is_dir() else repo_root / s for s in slugs]
 
     for folder in candidates:
         if not folder.is_dir():
@@ -122,7 +124,7 @@ def discover_articles(repo_root: Path, slugs: list[str] | None = None) -> list[A
             continue
 
         article = _parse_article(folder, index_file)
-        if article:
+        if article and not any(a.slug == article.slug for a in articles):
             articles.append(article)
 
     return articles

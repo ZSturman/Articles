@@ -1,3 +1,7 @@
+# Local editorial workflow supersedes this design
+
+Use [LOCAL_ARTICLES.md](LOCAL_ARTICLES.md) for the current five-phase Markdown workflow and [LOCAL_ARTICLE_VALIDATION.md](LOCAL_ARTICLE_VALIDATION.md) for validation. The Notion article generation/sync design below is retained for migration and compatibility history; it is not the active editorial or release path.
+
 # Article Drafts
 
 `article_drafts/` is this repository's backend for Content Manager. It
