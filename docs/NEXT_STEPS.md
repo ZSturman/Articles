@@ -18,7 +18,7 @@ Needs a decision, in this order:
 2. Confirm the portfolio site still builds from `published/`.
 3. Approve and send the DEV.to updates. All nine posts have canonical URLs on the old domain.
 4. Fix the custom domain in Hashnode settings. This cannot be done from here.
-5. Deploy the portfolio worker from its local branch `security/retire-old-domain`. The live API still trusts the old domain.
+5. Done December 28, 2026: the portfolio Worker is deployed and its API refuses the old domain.
 6. Publish new articles one at a time.
 
 Unapproved, DEV.to-only working revisions exist for all nine live posts. Follow [PUBLISHING.md](PUBLISHING.md).
