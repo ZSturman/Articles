@@ -1,6 +1,6 @@
 ---
 title: The Art of Turning a 90-Minute Task Into a 2-Month Automation Project
-projects: "Folio (https://www.notion.so/Folio-324aec944d3c8068a8a7ed6d1d4d1790?pvs=21), My Notion Pipeline (https://www.notion.so/My-Notion-Pipeline-304aec944d3c8029a1b1ea0f92487137?pvs=21)"
+projects: "folio"
 one liner: A reflection on building four generations of project-and-portfolio management tools, and why a simpler integrated workflow ultimately beat a fully custom app.
 tags: [Automation, Note Taking, Notion, Obsidian, Portfolio, Product Design, React, Swift, macOS]
 summary: The article traces the evolution of four systems - Obsidian + Project Management App, OPE, RPOVault, and Folio - built to keep project metadata, files, and a public portfolio in sync without constant duplication. Each version clarified the value of structured project records, but also exposed the growing maintenance cost of owning every layer, especially around files, media, and editing workflows. The final takeaway is that integrating existing tools like Notion, n8n, GitHub Actions, and Firebase solves the real problem more effectively than continuing to maintain a complex custom application.

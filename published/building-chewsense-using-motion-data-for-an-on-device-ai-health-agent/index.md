@@ -1,6 +1,6 @@
 ---
 title: Building ChewSense - Using Motion Data For An On-Device AI Health Agent
-projects: "ChewSense (https://www.notion.so/ChewSense-306aec944d3c808d9adaf0ccca484d3b?pvs=21)"
+projects: "chewsense"
 one liner: A first-person build story about turning AirPods motion data, synchronized video, and disciplined tooling into a believable on-device chewing-detection ML pipeline.
 tags: [AirPods, Applied ML, ChewSense, Health Tech, Machine Learning, On-Device, Prototyping, Python, Swift, Time-series, Wearables, iOS]
 summary: This article traces how ChewSense evolved from early experiments with raw AirPods motion signals into a structured pipeline for session collection, video-assisted labeling, feature extraction, model training, and on-device inference. The core lesson is that the hardest part of applied ML was not just training a model, but building the surrounding system needed to collect trustworthy data, preserve feature parity, and make runtime behavior believable.

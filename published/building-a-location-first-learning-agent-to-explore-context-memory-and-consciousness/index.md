@@ -1,7 +1,7 @@
 ---
 title: Building a Location-First Learning Agent to Explore Context, Memory, and Consciousness
 link to repo: "https://github.com/ZSturman/Train-of-Thought-Agent"
-projects: "Train of Thought Agent (https://www.notion.so/Train-of-Thought-Agent-332aec944d3c807aba3bd0950cd03a66?pvs=21), Episodic Memory Agent (https://www.notion.so/Episodic-Memory-Agent-306aec944d3c800597abd4572f1ab679?pvs=21)"
+projects: "train-of-thought-agent"
 one liner: A location-first learning agent that turns user and sensor input into inspectable memory, then grows toward a broader synthetic memory-and-attention engine.
 tags: [AI, Adaptive, CLI, Learning, Location, ML, Python, Sensor, State Management, Synthetic Memory]
 summary: An inspectable Python CLI agent that learns locations from sensor observations and stores state plainly, evolving from grayscale place memory into richer, modality-neutral concepts and broader memory processes.
@@ -150,4 +150,3 @@ If you want to follow along you can find the repo here:
 
 - Portfolio: [zachary-sturman.com](https://zachary-sturman.com/)
 
-- Email: [Zasturman@gmail.com](mailto:Zasturman@gmail.com)
