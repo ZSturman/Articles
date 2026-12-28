@@ -52,7 +52,7 @@ IGNORED_NAMES = {
     "article_drafts", "tests", "docs",
 }
 IGNORED_FILES = {
-    "README.md", "readme.md", "CHANGELOG.md", "LICENSE.md",
+    "README.md", "readme.md", "AGENTS.md", "CLAUDE.md", "CHANGELOG.md", "LICENSE.md",
     "SYNC-ARTICLES.py", "validate-articles.py", "fix-articles.py",
     "requirements.txt", ".gitignore", ".env",
     ".publish-state.json",
@@ -126,6 +126,9 @@ def discover_articles(repo_root: Path) -> List[Dict[str, Any]]:
             continue
         for entry in sorted(search_root.iterdir(), key=lambda p: p.name.lower()):
             if entry.is_dir() and _is_article_dir(entry):
+                # Old root folders keep only the images that live posts still load.
+                if search_root == repo_root and (repo_root / "published" / entry.name / "index.md").exists():
+                    continue
                 index_path = None
                 for candidate in MARKDOWN_INDEX_NAMES:
                     cp = entry / candidate
