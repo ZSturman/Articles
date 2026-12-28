@@ -28,14 +28,14 @@ See [the local workflow guide](docs/LOCAL_ARTICLES.md) for configuration, backup
 
 ## Publishing Workflow
 
-A lightweight Python tool that discovers articles from this repo and cross-posts them to DEV.to, Hashnode, and Medium. Your personal site is the canonical source — all syndicated copies point back to `https://zachary-sturman.com/articles/<slug>`.
+A lightweight Python tool that discovers articles from this repo and cross-posts them to DEV.to, Hashnode, and Medium. Your personal site is the canonical source — all syndicated copies point back to `https://zacharysturman.com/articles/<slug>`.
 
 ### How It Works
 
 1. **Discovery** — Scans `published/` for public bundles containing `index.md`; legacy root articles remain readable during migration. Private drafts and archives are excluded.
 2. **Frontmatter parsing** — Reads YAML frontmatter for metadata (title, tags, summary, etc.). Unknown keys are ignored. All fields are optional.
 3. **Content transform** — Rewrites relative image paths to GitHub raw URLs, strips the leading H1 (platforms render their own), and adjusts tags per platform constraints.
-4. **Canonical URL** — If `canonical_url` is in frontmatter, it's used as-is. Otherwise, it's auto-derived as `https://zachary-sturman.com/articles/<slug>`.
+4. **Canonical URL** — If `canonical_url` is in frontmatter, it's used as-is. Otherwise, it's auto-derived as `https://zacharysturman.com/articles/<slug>`.
 5. **State tracking** — `.publish-state.json` records content hashes and platform IDs/URLs. This prevents duplicate posts and enables updates.
 6. **Publish** — Creates or updates posts on each configured platform. If content hasn't changed since last publish, the article is skipped (use `--force` to override).
 
@@ -69,6 +69,33 @@ fields (`publishAfter`, `publishedAt`, `updatedAt`) do not affect approval. See
 Any other frontmatter keys (e.g., `updatedAt`, project IDs) are silently ignored.
 
 ---
+
+### Publishing is paused by default
+
+The full process is in [docs/PUBLISHING.md](docs/PUBLISHING.md). Pushing `main` also updates the website.
+
+Having API keys configured is not permission to publish. A real run also needs `PUBLISH_ENABLED=true`:
+locally for that one command, and in GitHub as a repository variable. Without it the command exits
+before contacting any platform. `--dry-run` and `--preview` always work.
+
+Before any write, the publisher also refuses an article that links to a retired domain, links to an
+unpublished article, contains a placeholder, or has a missing or unreachable image. Before creating a
+DEV.to post it searches the account for one with the same canonical path or title.
+
+Run the same checks yourself (read-only):
+
+```bash
+.venv/bin/python -m publish.preflight            # public bundles
+.venv/bin/python -m publish.preflight --drafts   # also private drafts
+.venv/bin/python -m publish.preflight --links    # also request every link
+```
+
+### Root image folders must stay
+
+`<slug>/images/` folders at the repository root look like leftovers of the `published/<slug>/` move.
+They are not: live DEV.to posts load images from those exact GitHub paths. Deleting one and pushing
+breaks the images in that post. `publish/legacy-assets.json` lists every file in use and a test fails if
+one goes missing. A folder can go only after its DEV.to post was updated to the `published/` paths and checked.
 
 ## Setup
 
@@ -174,9 +201,9 @@ python -m publish --all -v
 
 ### Via GitHub Actions
 
-The workflow runs automatically every day at 17:00 UTC and publishes at most one due unpublished article. You can also go to **Actions → Publish Articles → Run workflow** and fill in:
+The workflow is disabled in GitHub, and its job is skipped unless the repository variable `PUBLISH_ENABLED` is `true` (manual dry runs excepted). When enabled, it runs every day at 17:00 UTC and publishes at most one due article. You can also go to **Actions → Publish Articles → Run workflow** and fill in:
 - **slug**: article folder name, or `all`
-- **dry_run**: check to preview without publishing
+- **dry_run**: on by default; untick only to publish
 - **platforms**: `devto`, `hashnode`, `medium`, or `all`
 - **force**: check to re-publish unchanged articles
 - **due_only**: check to publish only articles due by `publishAfter`

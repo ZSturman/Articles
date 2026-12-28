@@ -20,7 +20,7 @@ All publication calls are faked in test suites. No production Notion integration
 
 ## Live checks and limits
 
-A disposable local LM Studio run used the author's published Notion/Wolf articles as selected voice references and the author's actual offline-work statement as notes. It generated an outline with four subject-dependent narrative roles and four individually generated/audited sections. The final sample is at `drafts/voice-calibration-2026-10-12/index.md`, with its frozen context, measured style references, phase state and warning history beside it. It remains an unapproved draft.
+A disposable local LM Studio run used the author's published Notion/Wolf articles as selected voice references and the author's actual offline-work statement as notes. It generated an outline with four subject-dependent narrative roles and four individually generated/audited sections. The final sample is at `archive/voice-calibration-2026-10-12/index.md` (archived December 28, 2026), with its frozen context, measured style references, phase state and warning history beside it. It remains an unapproved draft.
 
 The live run exposed three issues that were corrected: empty first-section headings; duplicate voice/context material exceeding the input budget; and whole-file opening excerpts depriving later sections of distinct evidence. Attached files now expose bounded selectable passages. The pipeline safely removes unsupported/generic sentences and validates/audits the remainder. Some transition responses were still too long or structurally invalid after bounded retries. Those boundaries were left empty with explicit warnings so the author can enter a transition or retain a direct cut; the assembly proposal and saved sections were retained.
 

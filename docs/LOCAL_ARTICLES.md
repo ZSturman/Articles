@@ -76,3 +76,13 @@ First publication approval now replaces arbitrary draft dates with a proposed pu
 Ready is still editorial approval. Nothing here automatically releases, commits, pushes, deploys, cross-posts or sends mail. Content Manager's status explains the missing release step for overdue local articles. Its Mac date/time editor and calendar drops can adjust the proposal. The article workspace computes its cadence independently of Notion/social-post availability.
 
 Focused check: `.venv/bin/python -m pytest -q tests/test_local_editor.py` (22 passed with isolated workspaces; no publication/email).
+
+## Ideas, archive and revisions (December 28, 2026)
+
+- `ideas/<id>/index.md` (ignored by Git) holds title-only ideas. They are not listed in Content Manager
+  and never publish. To start one, move its folder to `drafts/`. The Notion migration does not re-import it.
+- `archive/` keeps merged and declined drafts, with an `archivedReason`. Nothing was deleted.
+- To revise a published article, the draft must keep its identity: folder `drafts/<slug>/` and
+  `articleId: legacy:<slug>` (what `revise` creates). The release then replaces the public bundle and the
+  publisher updates the existing post. A draft with any other ID is refused.
+- Video files are sent to DEV.to, Hashnode and Medium as links, because they do not play inline there.
