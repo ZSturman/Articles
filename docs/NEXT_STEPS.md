@@ -10,7 +10,7 @@ Done locally:
   automatic retry of a create, unreadable state stops the run, state saved after every success, and
   per-platform change tracking.
 - Root image folders restored, because live DEV.to posts load from them (`publish/legacy-assets.json`).
-- Two revisions prepared as updates to existing articles, unapproved: the 90-minute task and portfolio sync.
+- All nine live posts have an unapproved update prepared. A rehearsal with the network blocked resolved each to UPDATE.
 
 Needs a decision, in this order:
 
@@ -21,7 +21,7 @@ Needs a decision, in this order:
 5. Deploy the portfolio worker from its local branch `security/retire-old-domain`. The live API still trusts the old domain.
 6. Publish new articles one at a time.
 
-Still to do: create DEV.to-only working revisions for the seven correction-only posts. Follow [PUBLISHING.md](PUBLISHING.md).
+Unapproved, DEV.to-only working revisions exist for all nine live posts. Follow [PUBLISHING.md](PUBLISHING.md).
 
 Known limits: Hashnode and Medium have no duplicate lookup, so check those by hand before a first post.
 Restoring root folders keeps a second copy of the images in the working tree; Git stores identical files once.
