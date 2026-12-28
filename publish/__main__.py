@@ -8,7 +8,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from . import config
+from . import config, preflight
 from .approval import approval_status
 from .discover import Article, discover_articles, ensure_published_at
 from .platforms import PublishResult, get_platform_registry
@@ -215,7 +215,7 @@ def handle_dry_run(articles: list[Article], platforms: list[str], state: Publish
 
         for platform in platforms:
             published = state.is_published(article.slug, platform)
-            changed = state.needs_update(article.slug, content_hash)
+            changed = state.needs_update(article.slug, content_hash, platform)
             tags = tags_for_platform(article, platform)
 
             if (not published or changed) and not approved:
@@ -252,15 +252,16 @@ def publish_article(
     publish_date = date.today().isoformat()
     published_at_processed = bool(str(article.raw_frontmatter.get("publishedAt", "")).strip())
     registry = get_platform_registry()
+    known_slugs = {article.slug, *state.all_slugs()}
 
     for platform in platforms:
-        if "approvedAssetHashes" in article.raw_frontmatter:
+        if "approvedAssetHashes" in article.raw_frontmatter or "platform" in article.raw_frontmatter:
             allowed = selected_destinations(article)
             if platform not in allowed:
                 logger.info("[%s] %s — destination was not selected in this approval", platform, article.slug)
                 continue
         published = state.is_published(article.slug, platform)
-        changed = state.needs_update(article.slug, content_hash)
+        changed = state.needs_update(article.slug, content_hash, platform)
 
         if published and not changed and not force:
             logger.info("[%s] %s — already published, no changes", platform, article.slug)
@@ -276,6 +277,14 @@ def publish_article(
         body = transform_for_platform(article, platform)
         tags = tags_for_platform(article, platform)
         cover = cover_image_url(article)
+
+        problems, _ = preflight.check_article(article, known_slugs)
+        problems = problems or [f"unreachable asset: {a}" for a in preflight.unreachable_assets(body, cover)]
+        if problems:
+            for problem in problems:
+                logger.error("[%s] %s — not sent: %s", platform, article.slug, problem)
+                errors.append(f"{platform}: {article.slug}: {problem}")
+            continue
 
         client_cls = registry.get(platform)
         if not client_cls:
@@ -298,6 +307,10 @@ def publish_article(
                 result = client.update(article, body, tags, cover, existing_id)
                 logger.info("[%s] %s — updated: %s", platform, article.slug, result.url)
             else:
+                existing = client.find_existing(article) if hasattr(client, "find_existing") else None
+                if existing:
+                    raise RuntimeError(f"refusing to create a duplicate; this article already exists at {existing}. "
+                                       "Record that ID in .publish-state.json, then update it")
                 logger.info("[%s] %s — creating...", platform, article.slug)
                 result = client.publish(article, body, tags, cover)
                 logger.info("[%s] %s — published: %s", platform, article.slug, result.url)
@@ -316,6 +329,7 @@ def publish_article(
                     errors.append(f"frontmatter: failed to write publishedAt for {article.slug}: {exc}")
 
             state.record_publish(article.slug, platform, result.post_id, result.url, final_hash)
+            state.save()  # Persist each confirmed result; a later failure must not lose it.
 
         except NotImplementedError as e:
             logger.warning("[%s] %s — %s", platform, article.slug, e)
@@ -396,6 +410,10 @@ def main():
     if args.dry_run:
         handle_dry_run(articles, platforms, state)
         return
+
+    if not config.publishing_enabled():
+        logger.error("Publishing is paused. Set PUBLISH_ENABLED=true for this command only after deciding to publish.")
+        sys.exit(2)
 
     # Publish
     all_errors = []

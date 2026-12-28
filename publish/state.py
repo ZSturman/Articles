@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,18 +20,21 @@ class PublishState:
 
     def load(self):
         if self.path.exists():
+            # An unreadable file must stop the run. Treating it as empty would make
+            # every published article look new and create duplicates.
             try:
                 self._data = json.loads(self.path.read_text(encoding="utf-8"))
-            except (json.JSONDecodeError, OSError):
-                self._data = {}
+            except (ValueError, OSError) as exc:
+                raise RuntimeError(f"Cannot read {self.path}; refusing to continue without publish state: {exc}") from exc
+            if not isinstance(self._data, dict):
+                raise RuntimeError(f"{self.path} is not a JSON object; refusing to continue")
         else:
             self._data = {}
 
     def save(self):
-        self.path.write_text(
-            json.dumps(self._data, indent=2, sort_keys=True) + "\n",
-            encoding="utf-8",
-        )
+        temp = self.path.with_name(self.path.name + ".tmp")
+        temp.write_text(json.dumps(self._data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        os.replace(temp, self.path)
 
     def content_hash(self, index_path: Path) -> str:
         """SHA-256 hash of the full index.md file contents."""
@@ -45,9 +49,10 @@ class PublishState:
         """Check if an article has any recorded platform publish."""
         return any(key != "content_hash" for key in self._data.get(slug, {}))
 
-    def needs_update(self, slug: str, current_hash: str) -> bool:
-        """Check if the article content has changed since last publish."""
-        stored = self._data.get(slug, {}).get("content_hash", "")
+    def needs_update(self, slug: str, current_hash: str, platform: str | None = None) -> bool:
+        """Check if the content changed since the last publish, per platform when recorded."""
+        entry = self._data.get(slug, {})
+        stored = entry.get(platform or "", {}).get("content_hash") or entry.get("content_hash", "")
         return stored != current_hash
 
     def get_platform_id(self, slug: str, platform: str) -> str | None:
@@ -60,14 +65,22 @@ class PublishState:
 
     def record_publish(self, slug: str, platform: str, post_id: str, url: str, content_hash: str):
         """Record a successful publish or update."""
-        if slug not in self._data:
-            self._data[slug] = {}
-        self._data[slug]["content_hash"] = content_hash
-        self._data[slug][platform] = {
+        entry = self._data.setdefault(slug, {})
+        # Pin other platforms to the version they last received before moving the shared hash.
+        for name, record in entry.items():
+            if name not in ("content_hash", platform) and "content_hash" not in record and entry.get("content_hash"):
+                record["content_hash"] = entry["content_hash"]
+        now = datetime.now(timezone.utc).isoformat()
+        previous = entry.get(platform, {})
+        entry["content_hash"] = content_hash
+        entry[platform] = {
             "id": post_id,
             "url": url,
-            "published_at": datetime.now(timezone.utc).isoformat(),
+            "content_hash": content_hash,
+            "published_at": previous.get("published_at", now),
         }
+        if previous:
+            entry[platform]["updated_at"] = now
 
     def all_slugs(self) -> list[str]:
         """Return all slugs that have any publish state."""

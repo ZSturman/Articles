@@ -1,5 +1,6 @@
 """Discover articles from the repo's folder-per-article structure."""
 
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
@@ -7,11 +8,13 @@ from pathlib import Path
 from typing import Any
 
 import frontmatter
+import yaml
 
 from . import config
 
 
 READY_STATUS = "ready to post"
+logger = logging.getLogger("publish")
 
 
 @dataclass
@@ -50,22 +53,10 @@ def _extract_first_h1(body: str) -> str:
 
 
 def _serialize_frontmatter(metadata: dict[str, Any]) -> str:
-    """Serialize metadata using the repo's existing simple frontmatter style."""
-    lines = ["---"]
-    for key, value in metadata.items():
-        if isinstance(value, list):
-            items = ", ".join(str(item) for item in value)
-            lines.append(f"{key}: [{items}]")
-        elif value is None:
-            continue
-        else:
-            text = str(value)
-            if ":" in text or text.startswith(("{", "[", '"', "'")):
-                lines.append(f'{key}: "{text}"')
-            else:
-                lines.append(f"{key}: {text}")
-    lines.append("---")
-    return "\n".join(lines)
+    """Serialize metadata as real YAML so quotes, colons and nested hashes survive."""
+    text = yaml.safe_dump({k: v for k, v in metadata.items() if v is not None},
+                          sort_keys=False, allow_unicode=True, width=10_000)
+    return f"---\n{text}---"
 
 
 def ensure_published_at(article: "Article", published_at: str) -> bool:
@@ -110,7 +101,7 @@ def discover_articles(repo_root: Path, slugs: list[str] | None = None) -> list[A
     """
     articles = []
     public_root = repo_root / "published"
-    legacy = [p for p in sorted(repo_root.iterdir()) if p.name not in ("drafts", "archive", "published")]
+    legacy = [p for p in sorted(repo_root.iterdir()) if p.name not in ("drafts", "archive", "ideas", "published")]
     candidates = (list(sorted(public_root.iterdir())) if public_root.is_dir() else []) + legacy if slugs is None else [public_root / s if (public_root / s).is_dir() else repo_root / s for s in slugs]
 
     for folder in candidates:
@@ -134,7 +125,8 @@ def _parse_article(folder: Path, index_file: Path) -> Article | None:
     """Parse an index.md file into an Article, tolerating any frontmatter shape."""
     try:
         post = frontmatter.load(str(index_file))
-    except Exception:
+    except Exception as exc:
+        logger.error("%s — unreadable frontmatter, skipped: %s", folder.name, exc)
         return None
 
     meta = dict(post.metadata)

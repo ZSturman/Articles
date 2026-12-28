@@ -29,6 +29,10 @@ class PlatformClient(ABC):
         """Update an existing post on the platform. Returns (id, url)."""
         ...
 
+    def find_existing(self, article: Article) -> str | None:
+        """URL of a post that already carries this article, if the platform can tell us."""
+        return None
+
     @property
     def supports_update(self) -> bool:
         return True

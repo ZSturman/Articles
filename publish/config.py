@@ -42,7 +42,10 @@ def _load_dotenv() -> None:
 
 _load_dotenv()
 
-CANONICAL_BASE_URL = os.environ.get("CANONICAL_BASE_URL", "https://zachary-sturman.com/articles")
+CANONICAL_BASE_URL = os.environ.get("CANONICAL_BASE_URL", "https://zacharysturman.com/articles")
+
+# Domains the author no longer owns. Never publish a link or canonical URL to one.
+RETIRED_DOMAINS = ("zachary-sturman.com",)
 
 GITHUB_REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "ZSturman/Articles")
 GITHUB_BRANCH = os.environ.get("GITHUB_BRANCH", "main")
@@ -51,6 +54,11 @@ DEVTO_API_KEY = os.environ.get("DEVTO_API_KEY", "")
 HASHNODE_TOKEN = os.environ.get("HASHNODE_TOKEN", "")
 HASHNODE_PUBLICATION_ID = os.environ.get("HASHNODE_PUBLICATION_ID", "")
 MEDIUM_TOKEN = os.environ.get("MEDIUM_TOKEN", "")
+
+
+def publishing_enabled() -> bool:
+    """Real platform writes need this explicit switch; keys alone are not permission."""
+    return os.environ.get("PUBLISH_ENABLED", "").strip().lower() == "true"
 
 
 def active_platforms() -> list[str]:

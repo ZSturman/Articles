@@ -1,10 +1,14 @@
 """Transform article markdown for each publishing platform."""
 
 import re
+from pathlib import PurePosixPath
 from urllib.parse import quote, unquote
 
 from . import config
 from .discover import Article
+
+
+VIDEO_SUFFIXES = (".mp4", ".mov", ".webm")
 
 
 def _encode_path(raw_path: str) -> str:
@@ -31,7 +35,12 @@ def _rewrite_image_urls(body: str, slug: str) -> str:
             return match.group(0)
         clean_path = path.lstrip("./")
         encoded_path = _encode_path(clean_path)
-        return f"![{alt}]({raw_base}/{slug}/{encoded_path})"
+        url = f"{raw_base}/{slug}/{encoded_path}"
+        if PurePosixPath(unquote(path)).suffix.lower() in VIDEO_SUFFIXES:
+            # Platforms render this as a broken image, so send a plain link instead.
+            label = re.sub(r"\.(mp4|mov|webm)$", "", alt, flags=re.I).replace("_", " ").strip() or "demo"
+            return f"[Watch the video: {label}]({url})"
+        return f"![{alt}]({url})"
 
     def _rewrite_html_img(match: re.Match) -> str:
         prefix = match.group(1)

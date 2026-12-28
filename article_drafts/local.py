@@ -234,7 +234,7 @@ class LocalStore:
         from publish.approval import repository_fingerprint
         meta = {**article["metadata"], "status": "ready to post", "approvalDigest": review_digest,
                 "approvedAt": stamp(), "approvedAssetHashes": assets(Path(article["directory"]), article["markdown"], article["metadata"].get("cover_image", ""))}
-        if not article["approval"]:
+        if not article["approval"] and not article["metadata"].get("publishedAt"):  # revisions keep their date
             meta["publishAfter"] = self.next_publication_date(article["id"]).isoformat()
         parsed = _parse_article(Path(article["directory"]), Path(article["path"]))
         meta.setdefault("canonical_url", "https://zacharysturman.com/articles/" + article["slug"])

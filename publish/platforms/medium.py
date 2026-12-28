@@ -68,13 +68,14 @@ class MediumClient(PlatformClient):
 
     def _request(self, method: str, url: str, **kwargs) -> requests.Response:
         for attempt in range(MAX_RETRIES):
-            resp = self.session.request(method, url, **kwargs)
+            resp = self.session.request(method, url, timeout=30, **kwargs)
             if resp.status_code == 429:
                 retry_after = int(resp.headers.get("Retry-After", 2 ** attempt))
                 logger.warning("Medium rate limited, retrying in %ds", retry_after)
                 time.sleep(retry_after)
                 continue
-            if resp.status_code >= 500:
+            # A create may have succeeded despite a 5xx; retrying it could post twice.
+            if resp.status_code >= 500 and method != "POST":
                 wait = 2 ** attempt
                 logger.warning("Medium server error %d, retrying in %ds", resp.status_code, wait)
                 time.sleep(wait)

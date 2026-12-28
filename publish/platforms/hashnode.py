@@ -283,7 +283,7 @@ class HashnodeClient(PlatformClient):
     def _graphql(self, query: str, variables: dict) -> dict:
         payload = {"query": query, "variables": variables}
         for attempt in range(MAX_RETRIES):
-            resp = self.session.post(API_URL, json=payload)
+            resp = self.session.post(API_URL, json=payload, timeout=30)
             final_url = str(resp.url)
             content_type = resp.headers.get("Content-Type", "")
             if (
@@ -299,7 +299,8 @@ class HashnodeClient(PlatformClient):
                 logger.warning("Hashnode rate limited, retrying in %ds", retry_after)
                 time.sleep(retry_after)
                 continue
-            if resp.status_code >= 500:
+            # A create may have succeeded despite a 5xx; retrying it could post twice.
+            if resp.status_code >= 500 and query is not CREATE_POST_MUTATION:
                 wait = 2 ** attempt
                 logger.warning("Hashnode server error %d, retrying in %ds", resp.status_code, wait)
                 time.sleep(wait)

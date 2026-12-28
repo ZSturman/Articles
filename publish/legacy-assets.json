@@ -1,0 +1,90 @@
+{
+  "automating-linear-from-notion": [
+    "automating-linear-from-notion/images/Cover.png",
+    "automating-linear-from-notion/images/hero.png",
+    "automating-linear-from-notion/images/linear_vs_notion_status.png",
+    "automating-linear-from-notion/images/notion_linear_update.mp4"
+  ],
+  "building-a-desktop-app-around-google-sheets": [
+    "building-a-desktop-app-around-google-sheets/images/Adoption_friction_comparison.png",
+    "building-a-desktop-app-around-google-sheets/images/Desktop_complexity_diagram.png",
+    "building-a-desktop-app-around-google-sheets/images/Google_Sheets_as_infrastructure_visual.png",
+    "building-a-desktop-app-around-google-sheets/images/Prototype-to-product_evolution_graphic.png",
+    "building-a-desktop-app-around-google-sheets/images/Spreadsheet_chaos_scene.png",
+    "building-a-desktop-app-around-google-sheets/images/V1_desktop_concept_mockup.png",
+    "building-a-desktop-app-around-google-sheets/images/V2_modular_system_architecture.png"
+  ],
+  "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness": [
+    "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness/images/01v2_cli_to_core_execution_map.png",
+    "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness/images/1._Phase_roadmap.png",
+    "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness/images/2._Observational_Bundle.png",
+    "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness/images/3._Runtime_persistence.png",
+    "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness/images/4._end_to_end_sequence.png",
+    "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness/images/6_schema_plan.png",
+    "building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness/images/cover_image.png"
+  ],
+  "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent": [
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/12.png",
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/234.png",
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/34.png",
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/5.png",
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/6.png",
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/7.png",
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/8.png",
+    "building-chewsense-using-motion-data-for-an-on-device-ai-health-agent/images/hero.png"
+  ],
+  "consolidating-an-offline-first-episodic-memory-system": [
+    "consolidating-an-offline-first-episodic-memory-system/images/1.png",
+    "consolidating-an-offline-first-episodic-memory-system/images/High_level_arch.png",
+    "consolidating-an-offline-first-episodic-memory-system/images/Runtime_vs_artifact.png",
+    "consolidating-an-offline-first-episodic-memory-system/images/Sketch_ideas.png",
+    "consolidating-an-offline-first-episodic-memory-system/images/hero.png",
+    "consolidating-an-offline-first-episodic-memory-system/images/publis_api.png",
+    "consolidating-an-offline-first-episodic-memory-system/images/repo_structure.png",
+    "consolidating-an-offline-first-episodic-memory-system/images/software_ingest.png"
+  ],
+  "how-i-sync-my-portfolio-using-notion": [
+    "how-i-sync-my-portfolio-using-notion/images/CICD.png",
+    "how-i-sync-my-portfolio-using-notion/images/Hero_image.png",
+    "how-i-sync-my-portfolio-using-notion/images/browser_-_articles.png",
+    "how-i-sync-my-portfolio-using-notion/images/browser_-_home_page.png",
+    "how-i-sync-my-portfolio-using-notion/images/browser_-_topnote.png",
+    "how-i-sync-my-portfolio-using-notion/images/git_push_tests.png",
+    "how-i-sync-my-portfolio-using-notion/images/n8n_workflow.png",
+    "how-i-sync-my-portfolio-using-notion/images/notion_projhects_db.png",
+    "how-i-sync-my-portfolio-using-notion/images/portfolio_built.png",
+    "how-i-sync-my-portfolio-using-notion/images/terminal_code_composite.png"
+  ],
+  "how-i-use-notion-to-track-my-projects": [
+    "how-i-use-notion-to-track-my-projects/images/1 Create new project.mp4",
+    "how-i-use-notion-to-track-my-projects/images/10 Add icon.mp4",
+    "how-i-use-notion-to-track-my-projects/images/11 Project starter.mp4",
+    "how-i-use-notion-to-track-my-projects/images/13 Final product.mp4",
+    "how-i-use-notion-to-track-my-projects/images/2 Add title.mp4",
+    "how-i-use-notion-to-track-my-projects/images/3 Add repo.mp4",
+    "how-i-use-notion-to-track-my-projects/images/4 Add tags and summary.mp4",
+    "how-i-use-notion-to-track-my-projects/images/5 Add thumbnail.mp4",
+    "how-i-use-notion-to-track-my-projects/images/6 Add category phase and tags.mp4",
+    "how-i-use-notion-to-track-my-projects/images/7 Must be public.mp4",
+    "how-i-use-notion-to-track-my-projects/images/8 Need featured order.mp4",
+    "how-i-use-notion-to-track-my-projects/images/cover_image.png",
+    "how-i-use-notion-to-track-my-projects/images/hero.png"
+  ],
+  "the-art-of-turning-a-90-minute-task-into-a-2-month": [
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Concept_art_with_Logo.jpeg",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Content_json.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Foli_problemt_space.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Folio_Launch_Screen.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Folio_Media_.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Ope_Hero.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Productivity_overload.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/Project_Metadata.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/hero.png",
+    "the-art-of-turning-a-90-minute-task-into-a-2-month/images/tech_complexity.png"
+  ],
+  "the-wolf-project-reworking-a-real-world-project": [
+    "the-wolf-project-reworking-a-real-world-project/imgaes/Screenshot_2026-04-18_at_17.28.24.png",
+    "the-wolf-project-reworking-a-real-world-project/imgaes/Screenshot_2026-04-18_at_17.29.59.png",
+    "the-wolf-project-reworking-a-real-world-project/imgaes/Wolf-hero.webp"
+  ]
+}

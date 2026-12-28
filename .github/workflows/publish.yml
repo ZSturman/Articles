@@ -11,9 +11,9 @@ on:
         required: false
         default: "all"
       dry_run:
-        description: "Dry run (no API calls)"
+        description: "Dry run (no API calls). Untick only to publish."
         type: boolean
-        default: false
+        default: true
       platforms:
         description: "Comma-separated platforms (devto,hashnode,medium) or 'all'"
         required: false
@@ -31,8 +31,16 @@ on:
         required: false
         default: ""
 
+# Two overlapping runs could both see an article as unpublished.
+concurrency:
+  group: publish-articles
+  cancel-in-progress: false
+
 jobs:
   publish:
+    # Paused unless the repository variable PUBLISH_ENABLED is exactly "true".
+    # A manual dry run is always allowed.
+    if: vars.PUBLISH_ENABLED == 'true' || (github.event_name == 'workflow_dispatch' && inputs.dry_run)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -48,38 +56,6 @@ jobs:
 
       - name: Install dependencies
         run: pip install -r requirements.txt
-
-      - name: Build publish command
-        id: cmd
-        run: |
-          CMD="python -m publish"
-          SLUG="${{ github.event.inputs.slug || 'all' }}"
-          if [ "$SLUG" = "all" ] || [ -z "$SLUG" ]; then
-            CMD="$CMD --all"
-          else
-            CMD="$CMD $SLUG"
-          fi
-          if [ "${{ github.event.inputs.dry_run || 'false' }}" = "true" ]; then
-            CMD="$CMD --dry-run"
-          fi
-          PLATFORMS="${{ github.event.inputs.platforms || 'all' }}"
-          if [ -n "$PLATFORMS" ] && [ "$PLATFORMS" != "all" ]; then
-            CMD="$CMD --platform $PLATFORMS"
-          fi
-          if [ "${{ github.event.inputs.force || 'false' }}" = "true" ]; then
-            CMD="$CMD --force"
-          fi
-          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ github.event.inputs.due_only || 'false' }}" = "true" ]; then
-            CMD="$CMD --due-only"
-          fi
-          LIMIT="${{ github.event.inputs.limit }}"
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            LIMIT="1"
-          fi
-          if [ -n "$LIMIT" ]; then
-            CMD="$CMD --limit $LIMIT"
-          fi
-          echo "cmd=$CMD" >> "$GITHUB_OUTPUT"
 
       - name: Check publishing secrets
         id: secrets
@@ -114,13 +90,34 @@ jobs:
           MEDIUM_TOKEN: ${{ secrets.MEDIUM_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_BRANCH: ${{ github.ref_name }}
-        run: ${{ steps.cmd.outputs.cmd }} --verbose
+          PUBLISH_ENABLED: ${{ vars.PUBLISH_ENABLED }}
+          EVENT: ${{ github.event_name }}
+          SLUG: ${{ inputs.slug }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          PLATFORMS: ${{ inputs.platforms }}
+          FORCE: ${{ inputs.force }}
+          DUE_ONLY: ${{ inputs.due_only }}
+          LIMIT: ${{ inputs.limit }}
+        # Inputs arrive as environment values, never as shell text.
+        run: |
+          args=(--verbose)
+          if [ -z "$SLUG" ] || [ "$SLUG" = "all" ]; then args+=(--all); else args+=("$SLUG"); fi
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "$PLATFORMS" ] && [ "$PLATFORMS" != "all" ]; then args+=(--platform "$PLATFORMS"); fi
+          if [ "$FORCE" = "true" ]; then args+=(--force); fi
+          if [ "$EVENT" = "schedule" ]; then DUE_ONLY=true; LIMIT=1; fi
+          if [ "$DUE_ONLY" = "true" ]; then args+=(--due-only); fi
+          if [ -n "$LIMIT" ]; then args+=(--limit "$LIMIT"); fi
+          python -m publish "${args[@]}"
 
       - name: Commit publish state
-        if: steps.secrets.outputs.has_platform == 'true' && github.event.inputs.dry_run != 'true'
+        # Also after a partial failure: a post that did go out must be recorded,
+        # or the next run would create it again.
+        if: always() && steps.secrets.outputs.has_platform == 'true' && inputs.dry_run != true
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add .publish-state.json */index.md
+          git add .publish-state.json published
           git diff --cached --quiet || git commit -m "Update publish state [skip ci]"
+          git pull --rebase --autostash
           git push
