@@ -26,6 +26,10 @@ Unapproved, DEV.to-only working revisions exist for all nine live posts. Follow 
 Private data was removed from every unpushed commit on December 28, 2026. IDs and paths now live only in the private
 config file. Commit with the GitHub noreply address, or a push publishes a personal one again.
 
+On December 29, 2026 the nine published articles were approved for minimal corrections: current domain, contact page
+instead of email, the n8n replacement note, and the working Wolf Project address. Titles, tags, summaries and dates
+did not change. Older image files stay in place because other copies may still link to them.
+
 Known limits: Hashnode and Medium have no duplicate lookup, so check those by hand before a first post.
 Restoring root folders keeps a second copy of the images in the working tree; Git stores identical files once.
 
