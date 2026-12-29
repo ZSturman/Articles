@@ -50,3 +50,7 @@ build/
 /ideas/
 /.article-editor.lock
 /migration-backups/
+
+# Private workspace records: local paths and task IDs stay on this Mac.
+Project.betterproject
+docs/WORKSPACE_RECONCILIATION.*
