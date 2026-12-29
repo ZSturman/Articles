@@ -1,6 +1,18 @@
+# Live article audit — December 29, 2026
+
+- DEV.to: all ten posts load. The nine syndicated posts match `published/` exactly and use `zacharysturman.com`
+  canonical URLs. "How's my eating" exists only on DEV.to and keeps its own URL as canonical.
+- Hashnode: `zacharysturman.hashnode.dev` serves directly and no longer redirects to the old domain.
+- **Open:** the Hashnode copies of the Location-First and Wolf Project articles still use old-domain canonical URLs.
+  Location-First also has old links and a personal email address; Wolf Project has a dead demo link. The Hashnode
+  blog's website link is also on the old domain. The API is paid, so these need a browser; see
+  [PUBLISHING.md](PUBLISHING.md#correcting-a-hashnode-post).
+- **Open:** the three ChewSense repository links (DEV.to) and the Hows-My-Eating repository link (three Hashnode
+  posts) return 404 to the public.
+
 # Publishing cleanup — December 28, 2026
 
-Publication is still paused. Nothing was published or pushed. The work is on the local branch `review/domain-and-publishing-cleanup`.
+Publication is still paused. This work was merged to `main` and pushed on December 29, 2026; the notes below record the plan at the time.
 
 Done locally:
 
@@ -12,12 +24,12 @@ Done locally:
 - Root image folders restored, because live DEV.to posts load from them (`publish/legacy-assets.json`).
 - All nine live posts have an unapproved update prepared. A rehearsal with the network blocked resolved each to UPDATE.
 
-Needs a decision, in this order:
+Decisions, in order:
 
-1. Review and commit this working tree on a branch, then push. The root image folders must be in that push.
+1. Done December 29, 2026: reviewed and pushed, including the root image folders.
 2. Confirm the portfolio site still builds from `published/`.
-3. Approve and send the DEV.to updates. All nine posts have canonical URLs on the old domain.
-4. Fix the custom domain in Hashnode settings. This cannot be done from here.
+3. Done December 29, 2026: all nine DEV.to posts corrected.
+4. Done by the owner: the Hashnode custom domain no longer redirects readers. The two posts there are still open (above).
 5. Done December 28, 2026: the portfolio Worker is deployed and its API refuses the old domain.
 6. Publish new articles one at a time.
 

@@ -50,7 +50,7 @@ tags:
   - systems
 status: ready to post          # Required, but not sufficient (see Explicit approval)
 publishAfter: 2026-06-21       # Optional scheduled publish date for automation
-canonical_url: https://...     # Override the auto-derived canonical URL
+canonical_url: https://...     # Usually omit; must be on zacharysturman.com
 cover_image: images/cover.jpg  # Relative path to cover image
 series: My Series Name         # DEV.to series (ignored elsewhere)
 ---
@@ -260,7 +260,7 @@ https://raw.githubusercontent.com/ZSturman/Articles/main/<slug>/images/photo.jpg
 
 | Feature | DEV.to | Hashnode | Medium |
 |---|---|---|---|
-| **API status** | Active | Active (GraphQL) | ⚠️ Deprecated |
+| **API status** | Active | Paid plan only (edit in the browser) | ⚠️ Deprecated |
 | **Create posts** | ✅ | ✅ | ✅ (draft only) |
 | **Update posts** | ✅ | ✅ | ❌ |
 | **Canonical URL field** | `canonical_url` | `originalArticleURL` | `canonicalUrl` |
