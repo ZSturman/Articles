@@ -1,5 +1,5 @@
 ---
-approvalDigest: d631a3b3a5ea7da6ba5aae6d5395548ed4cec8e0efcd1b8d351a3c04521173d5
+approvalDigest: b8b8f187e16c990df131648cf613761e0e717a29a0ba714efc7c6fb13330d418
 approvedAssetHashes:
   images/12.png: b4f83a8143c0e0534f25a35b4f4d4f5b106bfb4f6204114649a009e74c5fbdac
   images/234.png: 5a622e2b4492c4d7a7d58c624807be213709b6facdaa0dbbcf902f56db21bf69
@@ -9,8 +9,8 @@ approvedAssetHashes:
   images/7.png: 00d386dc21c66ebb9c1e8e1d7814deeee847fea6329f9adfb6300f4e9ccb5000
   images/8.png: 37539c7cef8c80606c9b4b0c8b643824a78009afc04411d2f7278821c21ea9f0
   images/hero.png: 08c4e7c2bb6c35b19b2eb9b54afbc5f79ac9c838a4fef80c213afa1031ead28b
-approvedAt: '2026-12-29T02:32:40.931726+00:00'
-approvedFingerprint: 27f31e45a294cdee7809c0e2a520df6893d478c6f0b78cd2d8838eea5f58afe0
+approvedAt: '2026-12-29T12:42:26.934988+00:00'
+approvedFingerprint: e6b930d33e858f188c0f306fdf720a47479a59bd5862754a51c6b52b15b90b29
 articleId: legacy:building-chewsense-using-motion-data-for-an-on-device-ai-health-agent
 canonical_url: https://zacharysturman.com/articles/building-chewsense-using-motion-data-for-an-on-device-ai-health-agent
 cover_image: images/hero.png
@@ -24,7 +24,7 @@ projects:
 publishAfter: 2026-07-05
 publishedAt: 2026-06-21
 series: ChewSense
-siteReleaseAt: '2026-12-29T02:32:41.073968+00:00'
+siteReleaseAt: '2026-12-29T12:42:26.992995+00:00'
 status: ready to post
 summary: This article traces how ChewSense evolved from early experiments with raw
   AirPods motion signals into a structured pipeline for session collection, video-assisted
@@ -46,7 +46,7 @@ tags:
 - Wearables
 - iOS
 title: Building ChewSense - Using Motion Data For An On-Device AI Health Agent
-updatedAt: '2026-12-29T02:32:40.973488+00:00'
+updatedAt: '2026-12-29T12:42:26.960872+00:00'
 ---
 
 I did not build ChewSense in a straight line, and I definitely did not build it efficiently.
@@ -207,4 +207,4 @@ So that is where ChewSense stands for me right now. It started as a curiosity ab
 
 I am still working on it. More is coming. But this is the first version of the project that feels like it has earned its next step.
 
-I am still refining ChewSense, so expect what is real, what is evolving, and what comes next to keep changing. If you have built something similar, want to compare notes, or just want to follow the project, reach out on [LinkedIn](https://linkedin.com/in/zacharysturman), explore the work on [GitHub](https://github.com/zsturman), or ask me about the ChewSense code, which is currently in private repositories. More context on my broader work is at [zacharysturman.com](https://zacharysturman.com/).
+I am still refining ChewSense, so the repos are the clearest way to see what is real, what is evolving, and what comes next. If you have built something similar, want to compare notes, or just want to follow the project, reach out on [LinkedIn](https://linkedin.com/in/zacharysturman), explore the work on [GitHub](https://github.com/zsturman), or start with these repos: [ChewSense-Collection](https://github.com/ZSturman/ChewSense-Collection), [ChewSense—Data-Collection-and-Labeling](https://github.com/ZSturman/ChewSense---Data-Collection-and-Labeling), and [Chew-Sense](https://github.com/ZSturman/Chew-Sense). More context on my broader work is at [zacharysturman.com](https://zacharysturman.com/).
