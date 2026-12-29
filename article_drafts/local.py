@@ -48,6 +48,30 @@ def slugify(title):
     return re.sub(r"[^a-z0-9]+", "-", title.casefold()).strip("-")[:110] or "untitled"
 
 
+NOTION_ID = re.compile(r"(?i)[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}")
+
+
+def public_id(article_id):
+    """The ID a public release carries. IDs imported from Notion contain the page ID, so they are hashed."""
+    match = re.fullmatch(r"local-([0-9a-f]{32})", str(article_id))
+    if not match or "aec94" not in match[1][:9]:
+        return article_id
+    return "local-" + hashlib.sha256(article_id.encode()).hexdigest()[:32]
+
+
+def public_projects(value, manifest=""):
+    """Project references without Notion IDs: website slugs where the project is public, else dropped."""
+    slugs = {}
+    if manifest and Path(manifest).expanduser().is_file():
+        data = json.loads(Path(manifest).expanduser().read_text(encoding="utf-8"))
+        slugs = {p["id"].replace("-", ""): p["slug"] for p in data if p.get("id") and p.get("slug")}
+    result = []
+    for entry in value if isinstance(value, list) else [value] if value else []:
+        ids = NOTION_ID.findall(str(entry))
+        result += [slugs[i.replace("-", "").lower()] for i in ids if i.replace("-", "").lower() in slugs] if ids else [entry]
+    return list(dict.fromkeys(result))
+
+
 def assets(folder, body, cover=""):
     """Hash referenced local assets; refuse traversal, symlinks out, and missing images."""
     refs = [cover] + re.findall(r'!\[[^\]]*\]\(([^)\n]+)\)', body)
@@ -161,7 +185,7 @@ class LocalStore:
                 errors.append(f"{folder.name}: {exc}")
         # Prefer editorial working copies when a released snapshot has the same ID.
         items.sort(key=lambda a: a["category"] != "drafts")
-        unique = {a["id"]: a for a in reversed(items)}
+        unique = {public_id(a["id"]): a for a in reversed(items)}
         return {"status": "ok", "articles": list(unique.values()), "warnings": errors}
 
     def create(self, request, records, report, voice):
@@ -297,7 +321,7 @@ class LocalStore:
             existing = frontmatter.load(destination / "index.md")
             existing_id = str(existing.get("articleId", "legacy:" + destination.name))
             same_notion = bool(existing.get("notionPageId") and existing.get("notionPageId") == article["metadata"].get("notionPageId"))
-            if existing_id != article["id"] and not same_notion:
+            if existing_id not in (article["id"], public_id(article["id"])) and not same_notion:
                 raise ValueError("Another article owns this published slug")
         staging = self.root / "drafts" / (".release-" + uuid.uuid4().hex)
         staging.mkdir(parents=True)
@@ -308,8 +332,10 @@ class LocalStore:
                 shutil.copy2(Path(article["directory"]) / relative, target)
             public_keys = {"articleId", "slug", "title", "summary", "tags", "projects", "platform", "series", "cover_image",
                            "canonical_url", "publishAfter", "status", "approvedAt", "approvedFingerprint", "approvedAssetHashes",
-                           "approvalDigest", "publishedAt", "updatedAt", "one liner", "link to repo", "notionPageId"}
+                           "approvalDigest", "publishedAt", "updatedAt", "one liner", "link to repo"}
             meta = {**{k: v for k, v in article["metadata"].items() if k in public_keys},
+                    "articleId": public_id(article["id"]),
+                    "projects": public_projects(article["metadata"].get("projects"), self.config.get("portfolio_projects_manifest", "")),
                     "siteReleaseAt": stamp(), "publishedAt": article["metadata"].get("publishedAt") or stamp()[:10],
                     "publishAfter": article["metadata"].get("publishAfter") or datetime.now().astimezone().date().isoformat()}
             atomic(staging / "index.md", frontmatter.dumps(frontmatter.Post(article["markdown"], **meta)) + "\n")

@@ -312,3 +312,31 @@ def test_approving_a_revision_keeps_its_original_date(tmp_path):
     draft = store.revise(store.get("legacy:old"))
     store.approve(draft, draft["review_digest"])
     assert store.read(Path(draft["directory"]))["metadata"]["publishAfter"] == "2026-05-12"
+
+
+def test_release_carries_no_private_ids_and_can_be_repeated(tmp_path):
+    from article_drafts.local import LocalStore
+    page, other = "324aec944d3c" + "0" * 20, "306aec94-4d3c-0000-0000-000000000001"
+    manifest = tmp_path / "projects.json"
+    manifest.write_text(json.dumps([{"id": other, "slug": "top-note"}]))
+    write_article(tmp_path / "drafts", "local-" + page, approve=False, title="Piece", canonical_url="https://zacharysturman.com/articles/piece")
+    store = LocalStore({"repo_root": str(tmp_path), "portfolio_projects_manifest": str(manifest)})
+    folder = tmp_path / "drafts" / ("local-" + page)
+    meta = {"articleId": "local-" + page, "slug": "piece", "notionPageId": page, "notionSourceURL": "https://app.notion.com/p/x-" + page,
+            "projects": [other, "306aec94-4d3c-0000-0000-000000000002", "Better Workspace"]}
+    store.save(store.read(folder), metadata=meta)
+    for _ in range(2):
+        article = store.read(folder)
+        store.approve(article, article["review_digest"])
+        store.release(store.save(store.read(folder), metadata={"publishAfter": "2026-01-01"}, revoke=False))
+    text = (tmp_path / "published/piece/index.md").read_text()
+    assert "aec94" not in text and frontmatter.loads(text)["projects"] == ["top-note", "Better Workspace"]
+    assert "published" not in [a["category"] for a in store.list()["articles"]]  # shown once, as the working copy
+    assert preflight.check_article(load(tmp_path, "piece"), {"piece"})[0] == []
+
+
+@pytest.mark.parametrize("private", ["Mail person@gmail.com", "Saved in /Users/person/Work", "https://www.notion.so/X-324aec944d3c" + "0" * 20])
+def test_private_details_block_publishing(tmp_path, private):
+    write_article(tmp_path / "published", "leak", approve=False, body=private)
+    errors, _ = preflight.check_article(load(tmp_path, "leak"), {"leak"})
+    assert any(e.startswith("contains a ") for e in errors)

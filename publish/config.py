@@ -46,6 +46,8 @@ CANONICAL_BASE_URL = os.environ.get("CANONICAL_BASE_URL", "https://zacharysturma
 
 # Domains the author no longer owns. Never publish a link or canonical URL to one.
 RETIRED_DOMAINS = ("zachary-sturman.com",)
+# Personal addresses the author has approved for publication. Any other one blocks publishing.
+PUBLIC_EMAILS: tuple[str, ...] = ()
 
 GITHUB_REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "ZSturman/Articles")
 GITHUB_BRANCH = os.environ.get("GITHUB_BRANCH", "main")

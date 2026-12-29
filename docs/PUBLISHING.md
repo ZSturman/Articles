@@ -11,7 +11,8 @@ emails subscribers.
 1. Edit the draft. To change a published article, use **Create working revision** first.
 2. Read the exact text and images, then **Mark Ready**. Any later change cancels the approval.
 3. **Release** copies the approved version into `published/<slug>/`. It stays on this Mac.
-4. Run `python -m publish.preflight --links`.
+4. Run `python -m publish.preflight --links`. It also blocks personal email addresses (`PUBLIC_EMAILS` in
+   `publish/config.py` lists approved ones), local paths and Notion page IDs. Release removes Notion IDs itself.
 5. Commit and push `main`. The website picks it up on its next sync (paused for now). Images must be on GitHub before step 7.
 6. Run `python -m publish <slug> --platform devto --dry-run`. An existing post must say **UPDATE**, never CREATE.
 7. Run `PUBLISH_ENABLED=true python -m publish <slug> --platform devto`, one article at a time.

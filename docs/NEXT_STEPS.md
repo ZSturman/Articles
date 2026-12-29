@@ -23,6 +23,9 @@ Needs a decision, in this order:
 
 Unapproved, DEV.to-only working revisions exist for all nine live posts. Follow [PUBLISHING.md](PUBLISHING.md).
 
+Private data was removed from every unpushed commit on December 28, 2026. IDs and paths now live only in the private
+config file. Commit with the GitHub noreply address, or a push publishes a personal one again.
+
 Known limits: Hashnode and Medium have no duplicate lookup, so check those by hand before a first post.
 Restoring root folders keeps a second copy of the images in the working tree; Git stores identical files once.
 

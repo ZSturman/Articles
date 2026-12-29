@@ -53,6 +53,8 @@ DEFAULTS: dict[str, Any] = {
     "telemetry_timeout_seconds": 120,
     "sync_commit": True,
     "sync_push": False,
+    # The website's projects.json, used to turn private project IDs into public slugs at release.
+    "portfolio_projects_manifest": "",
     "property_map": {},
     "enable_notion_evidence": False,
     "lm_context_tokens": 8192,

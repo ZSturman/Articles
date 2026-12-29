@@ -25,6 +25,11 @@ LEGACY_ASSETS = Path(__file__).with_name("legacy-assets.json")
 IMAGE_RE = re.compile(r"!\[[^\]]*\]\(([^)\n]+)\)|<(?:img|video|source)\b[^>]*src=[\"']([^\"']+)", re.I)
 URL_RE = re.compile(r"https?://[^\s)\]>\"'`]+")
 PLACEHOLDERS = ("<empty-block", "<callout", "GOES HERE", "/Users/")
+PRIVATE = {
+    "personal email address": re.compile(r"(?i)[\w.+-]+@(?:gmail|icloud|me|mac|outlook|hotmail|yahoo)\.com"),
+    "local file path": re.compile(r"/Users/(?!someone\b)\w+|(?<![\w/])~/(?:Workspace|Library)/"),
+    "Notion page ID": re.compile(r"(?i)[0-9a-f]{3}aec94-?4d3c-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}|notion\.(?:so|com)/\S*[0-9a-f]{32}"),
+}
 # Raw GitHub serves these in a way DEV.to and Hashnode do not render inline.
 UNRENDERED = (".svg", ".heic", ".tif", ".tiff", ".avif")
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
@@ -45,6 +50,12 @@ def check_article(article: Article, known_slugs: set[str]) -> tuple[list[str], l
     for domain in config.RETIRED_DOMAINS:
         if domain in visible:
             errors.append(f"links to retired domain {domain}")
+    # A released bundle is public in full, metadata included; a draft's metadata stays on this Mac.
+    index = article.source_path / "index.md"
+    text = index.read_text(encoding="utf-8") if article.source_path.parent.name == "published" and index.is_file() else visible
+    for label, pattern in PRIVATE.items():
+        if any(match not in config.PUBLIC_EMAILS for match in pattern.findall(text)):
+            errors.append(f"contains a {label}")
     base = urlsplit(config.CANONICAL_BASE_URL)
     canonical = urlsplit(article.canonical_url)
     if canonical.netloc != base.netloc:
