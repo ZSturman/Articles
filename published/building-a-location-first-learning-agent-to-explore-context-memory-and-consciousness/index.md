@@ -1,15 +1,47 @@
 ---
-title: Building a Location-First Learning Agent to Explore Context, Memory, and Consciousness
-link to repo: "https://github.com/ZSturman/Train-of-Thought-Agent"
-projects: "train-of-thought-agent"
-one liner: A location-first learning agent that turns user and sensor input into inspectable memory, then grows toward a broader synthetic memory-and-attention engine.
-tags: [AI, Adaptive, CLI, Learning, Location, ML, Python, Sensor, State Management, Synthetic Memory]
-summary: An inspectable Python CLI agent that learns locations from sensor observations and stores state plainly, evolving from grayscale place memory into richer, modality-neutral concepts and broader memory processes.
-series: Engineering AI for Recognition and Memory
+approvalDigest: db1d47ffba8c52cfb3ca84625f145c773c4424157cfbf3958ca313c4dfd9410b
+approvedAssetHashes:
+  images/01v2_cli_to_core_execution_map.png: 2659cac9a74cce553b95927c09ea69c1b6e83645bcdd667447d14f69423cd28e
+  images/1._Phase_roadmap.png: 1e8b3da2f6cce44fad7d1cab3e0b432c7aaf43bf60e358168a0640906c7e02c0
+  images/2._Observational_Bundle.png: da49263a0ea727ab3221bd60e016d65ad692db5bcd80df6fc34c9a9992af278b
+  images/3._Runtime_persistence.png: 6560fb9680d9649a5428486d5781152552fd4f8d82c94203c59dc05d381d4769
+  images/4._end_to_end_sequence.png: e9bf2c3295114fd9b481e7cedfba85d328e6488d622cdea570d0d3d2139ee1e1
+  images/6_schema_plan.png: e9a71b211b9c25ce831799b6f11530997616907df9eb21ea513f09ac5b779914
+  images/cover_image.png: 81360cab9d64377d919b4d6688a2d3baf8b23c02193f3de64563c01022c68f48
+approvedAt: '2026-12-29T02:32:11.415825+00:00'
+approvedFingerprint: 24fd2a8a930ebb8ad48e3c862eeb08caf97bdfa548f52ad00cd77cf70b28345b
+articleId: legacy:building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness
+canonical_url: https://zacharysturman.com/articles/building-a-location-first-learning-agent-to-explore-context-memory-and-consciousness
 cover_image: images/cover_image.png
-updatedAt: 2026-04-04
-status: ready to post
+link to repo: https://github.com/ZSturman/Train-of-Thought-Agent
+one liner: A location-first learning agent that turns user and sensor input into inspectable
+  memory, then grows toward a broader synthetic memory-and-attention engine.
+platform:
+- DEV
+projects:
+- train-of-thought-agent
+- episodic-memory-agent
+publishAfter: '2026-12-28'
 publishedAt: 2026-05-02
+series: Engineering AI for Recognition and Memory
+siteReleaseAt: '2026-12-29T02:32:11.466688+00:00'
+status: ready to post
+summary: An inspectable Python CLI agent that learns locations from sensor observations
+  and stores state plainly, evolving from grayscale place memory into richer, modality-neutral
+  concepts and broader memory processes.
+tags:
+- AI
+- Adaptive
+- CLI
+- Learning
+- Location
+- ML
+- Python
+- Sensor
+- State Management
+- Synthetic Memory
+title: Building a Location-First Learning Agent to Explore Context, Memory, and Consciousness
+updatedAt: '2026-12-29T02:32:11.429268+00:00'
 ---
 
 Maybe recognition is less about detached labels than it is about where something is, what surrounds it, and how that context gets reinforced. That is what pushed me to build this repo. I wanted a smaller problem that still felt close to the thing I cared about. The question that kept pulling me back was whether location and context are a big part of knowing something at all, and whether they help make object recognition faster and more grounded.
@@ -74,7 +106,7 @@ That part is real, and I think it is valuable.
 
 What is not real yet is content-based perception. The system is not identifying rooms from visual structure, learned features, or scene composition. It is binding exact file fingerprints. The docs are explicit that later phases should move toward an `ObservationBundle` contract, region attention, primitive percepts, cue composition, and eventually a broader memory-and-attention engine. I think that distinction matters, because otherwise it would be easy to oversell what is happening now.
 
-For the article, I want to be clear about both sides of that. The current preview is not nothing. It gave me a practical way to test location binding with deterministic image fixtures. But it also is not the end state, and I do not want to talk about it as if it already solves perception.
+The current preview is not nothing. It gave me a practical way to test location binding with deterministic image fixtures. But it also is not the end state, and I do not want to talk about it as if it already solves perception.
 
 ## Why I kept the implementation plain
 
@@ -87,6 +119,8 @@ That simplicity fits the purpose of the project. I am not trying to hide the str
 ## What is implemented, and what is still only a roadmap
 
 This is where I think a lot of projects get muddy, so I want to keep it clean.
+
+Implemented now:
 
 - persistent scalar learning with confidence and span-aware matching
 
@@ -149,4 +183,3 @@ If you want to follow along you can find the repo here:
 - LinkedIn: [linkedin.com/in/zacharysturman](https://linkedin.com/in/zacharysturman)
 
 - Portfolio: [zacharysturman.com](https://zacharysturman.com/)
-

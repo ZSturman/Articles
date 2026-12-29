@@ -1,16 +1,47 @@
 ---
-title: Consolidating an Offline-First Episodic Memory System
-projects: "episodic-memory-agent"
-one liner: This project is becoming a single offline-first episodic memory system that brings runtime, artifacts, and inspection into one coherent architecture, with location playing a central role in how memory is formed and understood.
-tags: [Dashboard, Episodic Memory, Monty, Synthetic Memory, Thousand Brains Projects]
-summary: This piece traces the consolidation of several related experiments into one canonical episodic memory project, built around a single Python package, a shared artifact contract, and a dashboard and notebook workflow that inspect the same persisted runs. It argues that memory systems become more useful when they are transparent, offline-first, and structured around evidence, decision traces, and revisitable artifacts rather than hidden runtime state. Running through all of it is a broader research view, that location and whereabouts are not secondary details, but central signals in how a system interprets scenes, updates memory, and reasons about revisitation.
-series: Engineering AI for Recognition and Memory
-platform: [DEV, Hashnode, Hashnoon, Medium]
+approvalDigest: 992d2cffdb10c060984040f01aa5d8e653d41ad7476369ae40a44152eac71d5e
+approvedAssetHashes:
+  images/1.png: f59c9c9a71cffb67907c67e063fc188ad592f46aa8fc91dbfaab4ea065d96205
+  images/High_level_arch.png: 4a486407ce5b39827d343abb3d5899fba0c2fb7352d2d1850986456cd2924d23
+  images/Runtime_vs_artifact.png: c833cf5e5dd2b4fce032508253f3e137b9a5606123323ea04c6190ae283bb968
+  images/Sketch_ideas.png: cba0dea99f436af266939012dfece42e1c14cfda1518c55d81f0fa7673a7c668
+  images/hero.png: 9dfadc8633954d0873799be7c7070cf7110619ab6d51223e4bad99cba7b96c04
+  images/publis_api.png: 049311e140b057c542f69425a3cf03df8cc9f5327cb57a4463243fb502cd27e8
+  images/repo_structure.png: 4c9474c103d5762aa63d43e1ab8cbc2e9b5ba0ac57c5780a985173256d21e665
+  images/software_ingest.png: b21b6bac3998204427e463fd3d015e0c1446365ac27d688b9bfdbef626bb4bc1
+approvedAt: '2026-12-29T02:32:41.166038+00:00'
+approvedFingerprint: 52f075fa2372bc777e84816f267dc9a1f3cda5bc0cc5eb12debd13261fbcda4e
+articleId: legacy:consolidating-an-offline-first-episodic-memory-system
+canonical_url: https://zacharysturman.com/articles/consolidating-an-offline-first-episodic-memory-system
 cover_image: images/hero.png
-updatedAt: 2026-04-11
-status: ready to post
+one liner: This project is becoming a single offline-first episodic memory system
+  that brings runtime, artifacts, and inspection into one coherent architecture, with
+  location playing a central role in how memory is formed and understood.
+platform:
+- DEV
+projects:
+- episodic-memory-agent
 publishAfter: 2026-08-02
 publishedAt: 2026-06-21
+series: Engineering AI for Recognition and Memory
+siteReleaseAt: '2026-12-29T02:32:41.234493+00:00'
+status: ready to post
+summary: This piece traces the consolidation of several related experiments into one
+  canonical episodic memory project, built around a single Python package, a shared
+  artifact contract, and a dashboard and notebook workflow that inspect the same persisted
+  runs. It argues that memory systems become more useful when they are transparent,
+  offline-first, and structured around evidence, decision traces, and revisitable
+  artifacts rather than hidden runtime state. Running through all of it is a broader
+  research view, that location and whereabouts are not secondary details, but central
+  signals in how a system interprets scenes, updates memory, and reasons about revisitation.
+tags:
+- Dashboard
+- Episodic Memory
+- Monty
+- Synthetic Memory
+- Thousand Brains Projects
+title: Consolidating an Offline-First Episodic Memory System
+updatedAt: '2026-12-29T02:32:41.193428+00:00'
 ---
 
 There is a point in some projects where separate experiments stop feeling separate, and start revealing themselves as parts of the same system.

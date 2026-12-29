@@ -1,15 +1,47 @@
 ---
-title: How I Use Notion to Ingest, Organize, and Track My Projects
-projects: "my-notion-pipeline"
-tags: [AI, API Integration, ML, Notion, Productivity]
-summary: "This Notion setup is a guided project intake workflow rather than a simple notes system: each project starts from a template, highlights the highest-priority next step, and builds toward execution, portfolio readiness, and future automation. By checking key setup steps automatically and separating projects, tasks, assets, resources, and milestones into linked systems, it reduces friction and makes the workflow easier to manage as it scales."
-series: My Notion Pipeline
-platform: [DEV, Hashnode, Hashnoon, Medium]
+approvalDigest: 5c9373c4127f0bd0fe2f19a1af5c596d68b5f2170eff6e0f5babe8c3d6e9b8e6
+approvedAssetHashes:
+  images/1 Create new project.mp4: 6d700c4e36cf61dcc27e07b7ac2af89a2bb757d8701c4bcbe3085871b7285893
+  images/10 Add icon.mp4: 32616a36ff29802a66ef31a751deb8d7385bc414ab18b476daea5ce8ddc402cd
+  images/11 Project starter.mp4: bac4022e1deef92770008dcda1f8e48bed9e706e69c3f853ec0d392aec66490f
+  images/13 Final product.mp4: ffea7e5014c076f60375ea9bc394019a9ee7b86d7b3c8e595deba0e092462441
+  images/2 Add title.mp4: 6e91af9c87392d2dc9006a21b8ddeb2e3a01e25e4d3bb60715e4be6c9420c01c
+  images/3 Add repo.mp4: 73f01abe80ea8bd667dfa0a9896668821ec298abd66596702e651534e9d80413
+  images/4 Add tags and summary.mp4: a2c6282916a23bb68f1d276c20f00e1a6e29093a6c8f1c4d4b05042e15f4123d
+  images/5 Add thumbnail.mp4: 5581dc945aea4eb5f3f69f178f5831dd2b85b143839cc198d07f63d9ca4c8ef1
+  images/6 Add category phase and tags.mp4: 05deb6c7d41d699366a2e04798eb4d6a131308776cbbd8724f0d0aad188fb276
+  images/7 Must be public.mp4: 41b44fa74efa05844fe1ada1743d8f3e0ead40caa74db9896d89e764377351ef
+  images/8 Need featured order.mp4: ac61a27179da5cd28cbfa4dc3275b1fc690683c3d9b0eff3d286c58ec7dd312d
+  images/cover_image.png: 1ccb57fc89edd8d45705a2de97a2bd5e3d4aee9d42cdceb3ddb188723a30671e
+  images/hero.png: e75f2f7b37674e011c770613a4c5ad7a4f9482e5edf83dc14a8f30d52065ef2b
+approvedAt: '2026-12-29T02:32:41.443425+00:00'
+approvedFingerprint: 197cc799834d386a1138b04e702610baf26345161d6fa9b983b859def10370ae
+articleId: legacy:how-i-use-notion-to-track-my-projects
+canonical_url: https://zacharysturman.com/articles/how-i-use-notion-to-track-my-projects
 cover_image: images/cover_image.png
-updatedAt: 2026-04-01
-status: ready to post
+platform:
+- DEV
+projects:
+- my-notion-pipeline
 publishAfter: 2026-06-21
 publishedAt: 2026-06-21
+series: My Notion Pipeline
+siteReleaseAt: '2026-12-29T02:32:41.480210+00:00'
+status: ready to post
+summary: 'This Notion setup is a guided project intake workflow rather than a simple
+  notes system: each project starts from a template, highlights the highest-priority
+  next step, and builds toward execution, portfolio readiness, and future automation.
+  By checking key setup steps automatically and separating projects, tasks, assets,
+  resources, and milestones into linked systems, it reduces friction and makes the
+  workflow easier to manage as it scales.'
+tags:
+- AI
+- API Integration
+- ML
+- Notion
+- Productivity
+title: How I Use Notion to Ingest, Organize, and Track My Projects
+updatedAt: '2026-12-29T02:32:41.458303+00:00'
 ---
 
 Notion is where almost every project I work on starts.

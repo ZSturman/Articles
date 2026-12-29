@@ -1,14 +1,48 @@
 ---
-title: Building a Desktop App Around Google Sheets
-one liner: A manufacturing scheduling project that evolved from a desktop app built around spreadsheet workflows into a web-based system focused on reducing adoption friction.
-tags: [Desktop App, Google Sheets, Manufacturing, SaaS, Spreadsheets, Systems Design, Tauri, Web App]
-summary: This project began after seeing a manufacturer manage production schedules through emailed Excel files, which exposed how much critical operational work was being held together by fragile spreadsheet workflows. It started as a desktop app built around those existing habits, but the bigger lesson was that the real challenge was not just replacing spreadsheets, it was reducing the friction of adoption. That led to a web-based version focused on easier onboarding, configuration, and reusable workflow views, with the project ultimately becoming a lesson in testing earlier and designing for usability before technical ambition.
-series: Using Google Sheets as an Application Database
-platform: [DEV, Hashnode, Hashnoon, Medium]
+approvalDigest: 3e9a46a06cf5134fe7eab38715b9131c0000ad59c5e69cc6beca9782bc21e653
+approvedAssetHashes:
+  images/Adoption_friction_comparison.png: 09dd924599e7e4f14253eac13d5f117d7abc0687b9edd48405746af647b552c3
+  images/Desktop_complexity_diagram.png: 696947e7fda1f93f88986b494a11581b492ba1e0f3998264882a7b8e97aa6148
+  images/Google_Sheets_as_infrastructure_visual.png: 63422835302368b6b41d76198e029054ff5e3452bb836636a240b116afb9ba3e
+  images/Prototype-to-product_evolution_graphic.png: a485fe5fd2322c7f5992382514ac7639df1d25c210638b15ad22c10fe7503c1a
+  images/Spreadsheet_chaos_scene.png: 1bc470979bb2464c64a8c5a5765f9b1ad22696100cd63a42ec5b1564eacddab3
+  images/V1_desktop_concept_mockup.png: 2c9a4b9a94de4c28ca863be4e9ef60d6c2c2154d9951f61d55aa814a18dce589
+  images/V2_modular_system_architecture.png: c19fb1c197c9512ba40a18725aad584b59118bba6e265ed6ea5574240ddd8205
+approvedAt: '2026-12-29T02:32:11.319866+00:00'
+approvedFingerprint: 8fb98ffc4b4e70299ea5964940648c0f0525682903780fc8ceeaca55b95a8dff
+articleId: legacy:building-a-desktop-app-around-google-sheets
+canonical_url: https://zacharysturman.com/articles/building-a-desktop-app-around-google-sheets
 cover_image: images/Spreadsheet_chaos_scene.png
-updatedAt: 2026-04-07
-status: ready to post
+one liner: A manufacturing scheduling project that evolved from a desktop app built
+  around spreadsheet workflows into a web-based system focused on reducing adoption
+  friction.
+platform:
+- DEV
+projects: []
+publishAfter: '2026-12-28'
 publishedAt: 2026-06-07
+series: Using Google Sheets as an Application Database
+siteReleaseAt: '2026-12-29T02:32:11.373338+00:00'
+status: ready to post
+summary: This project began after seeing a manufacturer manage production schedules
+  through emailed Excel files, which exposed how much critical operational work was
+  being held together by fragile spreadsheet workflows. It started as a desktop app
+  built around those existing habits, but the bigger lesson was that the real challenge
+  was not just replacing spreadsheets, it was reducing the friction of adoption. That
+  led to a web-based version focused on easier onboarding, configuration, and reusable
+  workflow views, with the project ultimately becoming a lesson in testing earlier
+  and designing for usability before technical ambition.
+tags:
+- Desktop App
+- Google Sheets
+- Manufacturing
+- SaaS
+- Spreadsheets
+- Systems Design
+- Tauri
+- Web App
+title: Building a Desktop App Around Google Sheets
+updatedAt: '2026-12-29T02:32:11.339327+00:00'
 ---
 
 When I moved to Washington after getting back from Australia, a client told me they were emailing Excel files back and forth to manage production schedules. Not a polished internal system, but just spreadsheets moving around between people because that was what they had.

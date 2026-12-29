@@ -1,16 +1,47 @@
 ---
-title: The Art of Turning a 90-Minute Task Into a 2-Month Automation Project
-projects: "folio"
-one liner: A reflection on building four generations of project-and-portfolio management tools, and why a simpler integrated workflow ultimately beat a fully custom app.
-tags: [Automation, Note Taking, Notion, Obsidian, Portfolio, Product Design, React, Swift, macOS]
-summary: The article traces the evolution of four systems - Obsidian + Project Management App, OPE, RPOVault, and Folio - built to keep project metadata, files, and a public portfolio in sync without constant duplication. Each version clarified the value of structured project records, but also exposed the growing maintenance cost of owning every layer, especially around files, media, and editing workflows. The final takeaway is that integrating existing tools like Notion, n8n, GitHub Actions, and Firebase solves the real problem more effectively than continuing to maintain a complex custom application.
-series: My Notion Pipeline
-platform: [DEV, Hashnode, Hashnoon, Medium]
+approvalDigest: ed3c39aea0cc5a2cae14d6b8dd2be3a0d34b8779940fab5e73304b8d4e263ce9
+approvedAssetHashes:
+  images/Concept_art_with_Logo.jpeg: 3f6d87d9f0a49741fdd3e0db4b558d6aa8e62103f81e51486d17e47bc5b81042
+  images/Content_json.png: 7288eb4505832eff967954330b0846032a6204b41feb94bca8474b7f0fb7a057
+  images/Foli_problemt_space.png: 65d2588855b7742a1a433e2e17d9ae1103265353cac29a6eacaf1a9642a308e9
+  images/Folio_Launch_Screen.png: 0be8020792091271cd447df6fd5befd80b982c3983df75df5e349a9792d53368
+  images/Folio_Media.png: 7a28539895d5a039c0bec350bd9626b8abe6c34c4f75295cd5b9591897445087
+  images/Ope_Hero.png: dc6d960b16b685242b3521981f6e2bca4a01e75e22f7e97445c928b54722122c
+  images/Productivity_overload.png: fdecf64e902a64e5caecd9bcd49c8da7180e66458306e9dbe96d61c85033c391
+  images/Project_Metadata.png: 5893c4e8f8c9fb3f5c40883f04bf9adac118f5e47d4dc80a7e0dcf330ada31b8
+  images/hero.png: ee0acd60aa879d8fac514a89b019cad2496bfd04a4e44f82a4ec5dee74e5b836
+  images/tech_complexity.png: 9b0c980afa61292229de7719b71a03c107689118460600f94fabd968953cc119
+approvedAt: '2026-12-29T02:32:41.542380+00:00'
+approvedFingerprint: 1e25bd1b86ae6bf041da4b2c212d1d4a552df9dba691bc8e03d1a98a39664cea
+articleId: legacy:the-art-of-turning-a-90-minute-task-into-a-2-month
+canonical_url: https://zacharysturman.com/articles/the-art-of-turning-a-90-minute-task-into-a-2-month
 cover_image: images/Concept_art_with_Logo.jpeg
-updatedAt: 2026-04-08
+platform:
+- DEV
+projects:
+- folio
+- my-notion-pipeline
+publishAfter: '2026-06-22'
+publishedAt: '2026-06-21'
+series: My Notion Pipeline
+siteReleaseAt: '2026-12-29T02:32:41.626210+00:00'
+slug: the-art-of-turning-a-90-minute-task-into-a-2-month
 status: ready to post
-publishAfter: 2026-07-19
-publishedAt: 2026-06-21
+summary: Four versions of one system for keeping my portfolio in sync with my projects,
+  from Obsidian to a shipped macOS app, and why I ended up connecting existing tools
+  instead of maintaining my own.
+tags:
+- Portfolio
+- Swift
+- macOS
+- Notion
+- React
+- Obsidian
+- Note Taking
+- Automation
+- Product Design
+title: The Art of Turning a 90-Minute Task Into a 2-Month Automation Project
+updatedAt: '2026-12-29T02:32:41.580148+00:00'
 ---
 
 For the last few years, I kept returning to the same problem in slightly different forms.
@@ -25,27 +56,22 @@ That idea kept making sense to me, which is probably why I kept rebuilding it.
 
 What changed over time was the implementation. The stacks changed, the interfaces changed, and my understanding of the problem changed with them. Looking back, there are four versions that really define the arc: **Obsidian + Project Management App**, **OPE**, **RPOVault**, and **Folio**.
 
-![hero.png](images/hero.png)
+![Illustration of an Organize, Prioritize, Execute pipeline flowing across desktop and laptop project screens](images/hero.png)
 
-## **A rough timeline**
+## A rough timeline
 
 This was not one clean straight line. A few versions overlapped, and some of them fed directly into the next without ever really being finished in the usual sense. But the broad arc looked like this:
 
 - **Obsidian + Project Management App**: early attempt to connect projects, folders, and notes
-
 - **OPE**: the stage where the schema and workflow became the real focus
-
 - **RPOVault**: a React-based GUI layer tying the system together more directly
-
 - **Folio**: the most complete version, a macOS app that actually shipped
 
 That progression matters because each version taught me something different, and the later ones only make sense in light of the earlier ones.
 
----
+## Obsidian + Project Management App
 
-## **Obsidian + Project Management App**
-
-![Project Metadata.png](images/Project_Metadata.png)
+![Illustration of a project metadata card with title, status, tags, links, media and relationships, connected to sketches, files and media](images/Project_Metadata.png)
 
 This was one of the earliest versions where the problem became real software instead of just an idea.
 
@@ -59,11 +85,9 @@ That is also where the first real implementation tension showed up. The closer I
 
 This version did a good job of revealing that tension, even if it was not the final answer. It taught me that the real problem was not just interface design. It was the relationship between metadata and the files it was supposed to describe.
 
----
+## OPE
 
-## **OPE**
-
-![Ope Hero.png](images/Ope_Hero.png)
+![Collage of OPE project screens, a phone app, folder trees and project JSON files](images/Ope_Hero.png)
 
 OPE stands for **Organize, Prioritize and Execute**, and this was probably the point where the system became most conceptually clear to me.
 
@@ -71,19 +95,17 @@ The key idea behind OPE was that this was not supposed to be one giant app doing
 
 That framing mattered. It meant I was thinking less about a single dashboard and more about how a project should move from raw state to structured state to active state. In other words, not every item needed the same treatment at the same time. Some things needed organizing. Some needed prioritization. Some were ready for execution.
 
-This was also the stage where _project.json really became central.
+This was also the stage where `_project.json` really became central.
 
-I liked _project.json because it was a simple, visible convention. If every project folder had a predictable metadata file, I could find those files easily, parse them, filter them, and use them elsewhere. That gave me a shared structure without requiring everything to live inside one opaque database. It also kept the metadata local to the project itself, which still feels like a strong instinct to me.
+I liked `_project.json` because it was a simple, visible convention. If every project folder had a predictable metadata file, I could find those files easily, parse them, filter them, and use them elsewhere. That gave me a shared structure without requiring everything to live inside one opaque database. It also kept the metadata local to the project itself, which still feels like a strong instinct to me.
 
-The problem, of course, is that once _project.json becomes the center of the system, editing it becomes part of the workflow. That was the point where the elegant idea started creating its own overhead. Manual JSON editing was technically possible, but it also introduced exactly the kind of friction and human error I was trying to avoid. So the schema solved one problem and created another.
+The problem, of course, is that once `_project.json` becomes the center of the system, editing it becomes part of the workflow. That was the point where the elegant idea started creating its own overhead. Manual JSON editing was technically possible, but it also introduced exactly the kind of friction and human error I was trying to avoid. So the schema solved one problem and created another.
 
 Still, OPE was important because it clarified what was actually durable in all of this. The durable part was not the shell. It was the structured project record and the idea that projects move through stages, not just sit in folders.
 
 It also clarified something else. I was not really building one thing. I was building adjacent systems and trying to make them cooperate. That was a useful insight, even if the resulting machinery was already getting pretty ambitious.
 
----
-
-## **RPOVault**
+## RPOVault
 
 RPOVault was, in a lot of ways, the next obvious move.
 
@@ -93,7 +115,7 @@ That shift mattered because it changed the day-to-day experience of the system. 
 
 In practice, it did help, but it also revealed that better editing does not remove architectural complexity. It just changes where you feel it.
 
-![Content json.png](images/Content_json.png)
+![A Folio content.json project file open in a code editor](images/Content_json.png)
 
 The schema still had to be coherent. File paths still had to work. Media still had to land in the right place. The system still had to preserve structure across saves and changes. So while the GUI made the system friendlier, it did not fundamentally make it lighter.
 
@@ -101,11 +123,9 @@ That was one of the more useful lessons for me. Sometimes a cleaner interface do
 
 RPOVault sits in that middle ground for me. It was a meaningful step because it proved the value of editing the metadata through a proper GUI, but it also made it harder to ignore that the overall system was accumulating a lot of responsibility.
 
----
+## Folio
 
-## **Folio**
-
-![Folio Launch Screen.png](images/Folio_Launch_Screen.png)
+![Folio's launch window with Open and New buttons and a list of recent project documents](images/Folio_Launch_Screen.png)
 
 Folio was the version where the project became real enough to ship.
 
@@ -119,7 +139,7 @@ The app worked. I got the metadata flow working end to end. I shipped it. It is 
 
 That was probably the clearest turning point.
 
-![Folio Media .png](images/Folio_Media_.png)
+![Folio's media editor showing a project thumbnail and its document JSON](images/Folio_Media.png)
 
 A tool that is supposed to help with project ingest can quietly become a roadblock preventing projects from being ingested. Once I could feel that happening, it was hard to ignore. If the cost of keeping the system correct starts outweighing the value of the system itself, then the design may still be interesting, but the workflow is already in trouble.
 
@@ -127,11 +147,9 @@ I do not say that as a criticism of the project. Folio taught me a lot, and I do
 
 It also taught me when to stop.
 
----
+## What survived all four versions
 
-## **What survived all four versions**
-
-![Foli problemt space.png](images/Foli_problemt_space.png)
+![Diagram of the problem space: projects at the center, connected to files, notes, media, publishing, tasks, references and progress](images/Foli_problemt_space.png)
 
 Across these versions, the project record was the part that consistently remained, because the core need was not a specific shell, stack, or interface so much as a clearer structure for the project itself.
 
@@ -149,11 +167,9 @@ What I finally understood was that building your own engine gives you a lot of c
 
 I do not think building custom tools was a mistake. It was useful, interesting, and educational. The mistake would be deciding that because I learned a lot the first time, I should keep repeating the same maintenance burden even after the tradeoff stopped making sense.
 
----
+## Where I am now
 
-## **Where I am now**
-
-![tech complexity.png](images/tech_complexity.png)
+![Illustration contrasting a simple project folder with a sprawling stack of connected tools and servers](images/tech_complexity.png)
 
 The ending here is not that I gave up on the idea. It is that I changed how I build it.
 
@@ -161,18 +177,12 @@ These days, Notion is the source of truth for project metadata. Linear handles t
 
 The workflow now looks more like this:
 
-```markdown
-
+```text
 Notion project metadata
-
 → n8n automation
-
 → transform / package data
-
 → GitHub Actions for build and test
-
 → Firebase hosting
-
 ```
 
 This setup does not give me the same feeling of total control that the custom app did, but it does solve the actual problem more effectively. I can keep project metadata in one place, automate the parts that benefit from automation, and avoid maintaining a custom metadata generator that introduces more overhead than it removes.
@@ -183,11 +193,11 @@ That distinction matters more to me now than it used to.
 
 For a while I was trying to remove all friction from the workflow, but some friction is useful when it creates a deliberate review step. The real problem was duplication, not human involvement. Once I understood that more clearly, the architecture got simpler.
 
----
+*Update, December 2026: a Python script replaced n8n in this pipeline in May 2026, and the daily build and push now run on a schedule behind automated checks. Changes to my résumé and work history still wait for my approval.*
 
-## **What I learned**
+## What I learned
 
-![Productivity overload.png](images/Productivity_overload.png)
+![Illustration of a person with a clipboard dwarfed by a tangled machine of dashboards and pipes](images/Productivity_overload.png)
 
 I learned a lot from this, and most of it came from building the whole thing far enough to see where it broke down.
 
@@ -207,20 +217,10 @@ I finished Folio. I shipped it. I do not plan to maintain it or extend it anymor
 
 That feels like a much healthier place to stop than some other projects I have held onto for too long in the past.
 
----
-
-## **If you want the deeper version**
+## Further reading
 
 I wrote more specifically about the current system and how I use it now.
 
-If you want to see how I sync my portfolio using Notion, read:
-
-- [https://zacharysturman.com/articles/how-i-sync-my-portfolio-using-notion](https://zacharysturman.com/articles/how-i-sync-my-portfolio-using-notion)
-
-If you want to see how I use Notion to track my projects, read:
-
-- [https://zacharysturman.com/articles/how-i-use-notion-to-track-my-projects](https://zacharysturman.com/articles/how-i-use-notion-to-track-my-projects)
-
-If you want a more in-depth look at the original app and code, or want to use any of it yourself, the repository is here:
-
-- [https://github.com/ZSturman/Folio-Studio](https://github.com/ZSturman/Folio-Studio)
+- [How I Sync My Portfolio Using Notion](https://zacharysturman.com/articles/how-i-sync-my-portfolio-using-notion) covers the pipeline itself.
+- [How I Use Notion to Ingest, Organize, and Track My Projects](https://zacharysturman.com/articles/how-i-use-notion-to-track-my-projects) covers the project system that feeds it.
+- The original Folio app and code are on [GitHub](https://github.com/ZSturman/Folio-Studio) if you want a closer look or want to use any of it yourself.

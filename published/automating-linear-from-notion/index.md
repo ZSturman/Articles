@@ -1,16 +1,40 @@
 ---
-title: Automating Linear From Notion
-platform: [DEV, Hashnode, Hashnoon, Medium]
-link to repo: "https://github.com/ZSturman/Linear-Notion-Sync"
-projects: "my-notion-pipeline"
+approvalDigest: 903f0f6288e110c2df3eb06ab24b3818d1712a1811cba8843482f0ab253b1bcf
+approvedAssetHashes:
+  images/Cover.png: 9741e9f14d1781264a421770943987b406daf64ba86c1256ed0a993c52fda1f3
+  images/hero.png: a4c8cf8f5084dbba50336b1cd4595ec586b4c26ac91c8a602f2f68d04319b975
+  images/linear_vs_notion_status.png: 70c682df9448fef58b61ae6ac3bf97245d9ae124c73ad5092663247278c0d5be
+  images/notion_linear_update.mp4: 33baff9f75204cef44160bf6c6e7da5993026b727cee69d71db532a36c1e7cba
+approvedAt: '2026-12-29T02:32:11.250264+00:00'
+approvedFingerprint: ad03c25cdd9e2dc133a318b1638ea7a33d4fe630fbaf80eba221cbbfd7748175
+articleId: legacy:automating-linear-from-notion
+canonical_url: https://zacharysturman.com/articles/automating-linear-from-notion
 cover_image: images/Cover.png
-summary: A bidirectional sync engine that keeps Notion and Linear aligned by normalizing their data into shared models, reconciling meaningful changes, and preserving relationships and identity across systems.
-tags: [API Integration, Automation, Linear, Notion, Python, State Management, Systems Design]
-series: Notion as a Source of Truth
-one liner: A reliable sync layer that makes Notion planning and Linear execution behave like a single system.
-updatedAt: 2026-03-25
-status: ready to post
+link to repo: https://github.com/ZSturman/Linear-Notion-Sync
+one liner: A reliable sync layer that makes Notion planning and Linear execution behave
+  like a single system.
+platform:
+- DEV
+projects:
+- my-notion-pipeline
+publishAfter: '2026-12-28'
 publishedAt: 2026-05-18
+series: Notion as a Source of Truth
+siteReleaseAt: '2026-12-29T02:32:11.281341+00:00'
+status: ready to post
+summary: A bidirectional sync engine that keeps Notion and Linear aligned by normalizing
+  their data into shared models, reconciling meaningful changes, and preserving relationships
+  and identity across systems.
+tags:
+- API Integration
+- Automation
+- Linear
+- Notion
+- Python
+- State Management
+- Systems Design
+title: Automating Linear From Notion
+updatedAt: '2026-12-29T02:32:11.258928+00:00'
 ---
 
 Planning often starts in Notion because it is flexible and easy to shape around a team’s workflow. Execution often moves into Linear because it is structured, fast, and better at handling active delivery. That split works for a while, until the same projects, milestones, and tasks start living in both places and slowly drift out of sync.

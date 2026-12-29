@@ -1,14 +1,48 @@
 ---
-title: How I Sync My Portfolio Using Notion
-one liner: A portfolio architecture that turns structured project data into a static site through a local publishing pipeline.
-tags: [Automation, CI/CD, Firebase, GitHub Actions, Next.js, Notion, Python, n8n]
-summary: How a portfolio can be built as a publishing pipeline, with Notion as the source of truth, n8n creating a JSON handoff, Python scripts normalizing content and media, and Next.js exporting the final static site. The result is a cleaner separation between editing, transformation, and publishing, making the site more predictable and maintainable.
-platform: [DEV, Hashnode, Hashnoon, Medium]
+approvalDigest: 9690157bdfc9c125b09d55cf364efe4fd5268ac3ef6e20ff68ba70d2f8c2f10e
+approvedAssetHashes:
+  images/CICD.png: 92f2c8aa73de22c440c2c55d783e5b63f1201ca32fdbf0ba27b927a0d39b7154
+  images/Hero_image.png: 2080e57ee1705e2d1a09b342586122e3b7982640ce9162393c73e3377c719903
+  images/git_push_tests.png: 5de3d54e3e723ac10056a1efc4068d4741576bd70d4c583b07a3865a7bf81dca
+  images/n8n_workflow.png: 62e35e0e3e5acd3f38304d988f650672df35b00b5ae91287e627dac87e707e7e
+  images/notion_projhects_db.png: b5359792aa3911138926e71dceac241572b9742b1ceb9af4e3693177093bdbf0
+  images/portfolio_built.png: 997be303b5aa88c0414cf7489f3e72a45e848a3d041d73518133b5b05a1519f0
+  images/site-articles.png: d491d7954e4880199f95b6b6350523e200c20349656fc591be6f8503e1ba13f8
+  images/site-home.png: 7e43a6a88c65042d2cbd136d2625676e2f4f7b7037adedc8067218c79b175a74
+  images/site-top-note.png: bc0838d825dc6fdf384f13bb9226169db53f2ae7f4c3ce81b390a6042ac7be93
+  images/terminal_code_composite.png: 271691c85e95c71a9af45a7d2ac79b028e113e5d7e763d9390abc3e5e1eaaec4
+approvedAt: '2026-12-29T02:32:41.313148+00:00'
+approvedFingerprint: e600aec7d02b5f80af3b21d76dc35c7da44d6966bd6fcb6cf459a08304fd0d68
+articleId: legacy:how-i-sync-my-portfolio-using-notion
+canonical_url: https://zacharysturman.com/articles/how-i-sync-my-portfolio-using-notion
 cover_image: images/Hero_image.png
-updatedAt: 2026-04-08
+platform:
+- DEV
+projects:
+- my-notion-pipeline
+publishAfter: '2026-05-23'
+publishedAt: '2026-05-12'
+series: ''
+siteReleaseAt: '2026-12-29T02:32:41.385066+00:00'
+slug: how-i-sync-my-portfolio-using-notion
 status: ready to post
-publishedAt: 2026-05-12
+summary: 'How my portfolio works as a publishing pipeline: Notion as the source of
+  truth, an exported JSON handoff, local Python builds for normalization and media,
+  and a static Next.js site.'
+tags:
+- Notion
+- n8n
+- Automation
+- Next.js
+- Python
+- Firebase
+- CI/CD
+- GitHub Actions
+title: How I Sync My Portfolio Using Notion
+updatedAt: '2026-12-29T02:32:41.341799+00:00'
 ---
+
+*Update, December 2026: since May 2026 a Python script, `notion_projects_export.py`, has done the export described in the n8n section. It queries the same Notion databases and writes the same JSON file, so everything after that step is unchanged. The daily build and push now also run on a schedule. I kept the n8n section because the handoff works the same way.*
 
 For a while now, I have wanted my portfolio to work less like a hand-edited website and more like a publishing pipeline.
 
@@ -18,13 +52,9 @@ That is the setup I use now.
 
 At a high level, the process is simple: I manage project information in Notion, use n8n to assemble that data into a JSON export, run local Python build scripts to turn that export into a static content layer, optimize the media, sync in articles from a separate source, then let Next.js export the site and Firebase serve it.
 
-A lot of the structure in this pipeline is also a holdover from an older project of mine called Folio. The current site no longer runs through Folio itself, but parts of the naming and architecture still come from that earlier phase. That is why one of the main scripts is still called lib/folio-prebuild.py even though the portfolio is now built from Notion, n8n, JSON exports, and static publishing.
+## Notion is where the content starts
 
-I am writing more about that backstory separately at [zacharysturman.com/articles/the-art-of-turning-a-90-minute-task-into-a-2-month](https://zacharysturman.com/articles/the-art-of-turning-a-90-minute-task-into-a-2-month), but the short version is that I spent a long time trying to build a structured project record that could feed multiple outputs. I no longer use that system directly, but the output-oriented thinking survived, and this pipeline is what that evolved into.
-
-## **Notion is where the content starts**
-
-![notion projhects db.png](images/notion_projhects_db.png)
+![The Notion projects database, with rows of projects and their categories, summaries and tags](images/notion_projhects_db.png)
 
 The source of truth for this setup starts in Notion.
 
@@ -32,7 +62,7 @@ That is where I keep the project information that eventually becomes the portfol
 
 I have a separate article about how I use Notion for this in more detail here:
 
-[https://zacharysturman.com/articles/how-i-use-notion-to-track-my-projects](https://zacharysturman.com/articles/how-i-use-notion-to-track-my-projects)
+[How I Use Notion to Ingest, Organize, and Track My Projects](https://zacharysturman.com/articles/how-i-use-notion-to-track-my-projects)
 
 So I do not want to repeat all of that here. The relevant part for this article is just the handoff: Notion is where the information is authored and organized, but it is not where the portfolio gets assembled.
 
@@ -42,7 +72,7 @@ The website does not query Notion directly. The frontend does not know how my da
 
 That keeps the website side simpler and makes the publishing process more deterministic.
 
-## **The shape of this pipeline still comes from Folio**
+## The shape of this pipeline still comes from Folio
 
 One thing that is probably worth explaining early is why parts of this setup still look the way they do.
 
@@ -52,15 +82,15 @@ That could mean a portfolio page, a local document, a media view, an archive, or
 
 That is the relevant part here.
 
-The current pipeline does not use Folio as its runtime system, but it still carries some of that architecture forward. The naming is one example. The reason the build script is still called folio-prebuild.py is not because the current site depends on Folio. It is because the pipeline was reworked from that earlier structure instead of being renamed from scratch after every architectural shift.
+The current pipeline does not use Folio as its runtime system, but it still carries some of that architecture forward. The naming is one example. The reason the build script is still called `folio-prebuild.py` is not because the current site depends on Folio. It is because the pipeline was reworked from that earlier structure instead of being renamed from scratch after every architectural shift.
 
-So if some of the codebase has older names attached to newer responsibilities, that is why.
+So if some of the codebase has older names attached to newer responsibilities, that is why. I wrote about that backstory in [The Art of Turning a 90-Minute Task Into a 2-Month Automation Project](https://zacharysturman.com/articles/the-art-of-turning-a-90-minute-task-into-a-2-month).
 
-If you do not care about the longer backstory, the short version is this: I used to try solving this problem with a much more custom system. Now I use Notion for the editing layer, but I kept the idea that structured project data should be transformed into a reusable content layer before the frontend touches it.
+The short version: I used to try solving this problem with a much more custom system. Now I use Notion for the editing layer, but I kept the idea that structured project data should be transformed into a reusable content layer before the frontend touches it.
 
-## **n8n turns the Notion data into a build input**
+## n8n turns the Notion data into a build input
 
-![n8n workflow.png](images/n8n_workflow.png)
+![The n8n workflow: a trigger, several Notion database queries, a merge, JSON assembly, a file write and logging](images/n8n_workflow.png)
 
 The next step is n8n.
 
@@ -71,40 +101,33 @@ My n8n workflow pulls data from several parts of my Notion setup, merges the rec
 In the screenshot above, the workflow is doing a few distinct jobs:
 
 - it starts from a trigger
-
 - it queries the relevant Notion databases
-
 - it merges those streams together
-
 - it assembles the nested JSON structure
-
 - it writes the export to disk
-
 - it logs success or failure back into Notion
 
 That export becomes the portfolio handoff.
 
 This is a useful separation point in the system because it means the site build does not need to know anything about Notion’s API, my database layout, or the internal structure of my workspace. n8n handles the extraction and reshaping, and the repo only needs to deal with the exported file.
 
-That file is new_projects.json.
+That file is `new_projects.json`.
 
 Once that exists, the website side can treat it as the source input and move on.
 
 ## Building the routes
 
-![terminal code composite.png](images/terminal_code_composite.png)
+![Terminal output of the full build generating articles and projects, beside excerpts of folio-prebuild.py and media-optimizer.py](images/terminal_code_composite.png)
 
 Once the export exists, the portfolio build becomes a local file transformation problem.
 
 That is the point where I stop thinking in terms of Notion pages and start thinking in terms of static site inputs.
 
-The main entry point for that part of the process is lib/folio-prebuild.py.
+The main entry point for that part of the process is `lib/folio-prebuild.py`.
 
 Even the top docstring in that file says exactly what it is doing:
 
-> Build public/projects from n8n-exported new_projects.json.
-
->
+> Build public/projects from n8n-exported `new_projects.json`.
 
 That is the real handoff.
 
@@ -112,21 +135,19 @@ The script takes the JSON export, passes it into the normalization pipeline, bui
 
 The command that matters most here is basically this:
 
-```markdown
-
+```sh
 npm run generate-projects
-
 ```
 
-And under the hood, that maps to a Python build step that points at the exported JSON file and runs lib/folio-prebuild.py.
+And under the hood, that maps to a Python build step that points at the exported JSON file and runs `lib/folio-prebuild.py`.
 
 I like this setup because it makes the expensive content-building work explicit. It is not hidden inside deployment. It is not mixed into the frontend runtime. It is a clear, local step.
 
 That also makes it easier to reason about when something goes wrong. If there is a bad field, a missing asset, a malformed relationship, or a path issue, I can catch it at the build layer before it becomes a broken route on the site.
 
-## **The project build step turns raw records into website-shaped data**
+## The project build step turns raw records into website-shaped data
 
-![portfolio built.png](images/portfolio_built.png)
+![Finder view of the generated public folder: projects.json, per-project folders with optimized, thumbnail and placeholder media, and image-hostnames.json](images/portfolio_built.png)
 
 This is the core of the whole process.
 
@@ -134,55 +155,47 @@ The job of the project build step is not just to copy a JSON file from one place
 
 That includes a few important steps.
 
-First, it validates the input and builds a normalized project representation. The entry script delegates most of that work into projects_pipeline.py, but folio-prebuild.py makes the role clear: it creates a temporary build directory, calls the pipeline, writes the final output, and atomically replaces the public projects folder.
+First, it validates the input and builds a normalized project representation. The entry script delegates most of that work into `projects_pipeline.py`, but `folio-prebuild.py` makes the role clear: it creates a temporary build directory, calls the pipeline, writes the final output, and atomically replaces the public projects folder.
 
-Second, it creates the project manifest the frontend uses. The script writes a projects.json file into the generated output. That becomes the main data layer for project content on the frontend side.
+Second, it creates the project manifest the frontend uses. The script writes a `projects.json` file into the generated output. That becomes the main data layer for project content on the frontend side.
 
-Third, it writes image-hostnames.json, which gives the frontend a controlled list of external image hosts that are allowed. That is a small detail, but it is part of what makes the build output feel like a complete content layer instead of just a loose export dump.
+Third, it writes `image-hostnames.json`, which gives the frontend a controlled list of external image hosts that are allowed. That is a small detail, but it is part of what makes the build output feel like a complete content layer instead of just a loose export dump.
 
-Fourth, it handles a lot of defensive filesystem behavior. This is one of the places where the older pipeline DNA is still visible, and I think it is useful. The build step uses a lockfile so I do not accidentally run overlapping builds. It writes into a temporary directory first. It atomically replaces the public output when the build succeeds. It keeps a backup path if the old directory cannot be removed cleanly. It also includes repair logic for the cloud-sync issue where a folder can get renamed to something like projects 2 instead of staying canonical.
-
-That part is not glamorous, but it is the kind of detail that makes a local publishing pipeline more trustworthy.
+Fourth, it handles the filesystem defensively: locking, temporary builds and atomic replacement, which I come back to below.
 
 This is also the stage where one abstract project record becomes something much closer to a real page on the site. Titles, slugs, paths, media locations, related resources, collections, work logs, and article references all start getting shaped into the form the frontend expects.
 
 This is where the portfolio stops being “my project data” and starts being “the site’s content layer.”
 
-## **Every project gets a canonical route and a stable public folder**
+## Every project gets a canonical route and a stable public folder
 
-![browser - topnote.png](images/browser_-_topnote.png)
+![The generated Top Note project page on zacharysturman.com](images/site-top-note.png)
 
 One of the important outcomes of the build step is that each project gets a canonical route and a stable public folder.
 
 That matters because a portfolio stops feeling solid pretty quickly if the URL structure is inconsistent or if media paths are fragile.
 
-The pipeline solves that by normalizing titles into stable slugs, generating clean hrefs, and copying referenced media into project-specific folders under public/projects/....
+The pipeline solves that by normalizing titles into stable slugs, generating clean hrefs, and copying referenced media into project-specific folders under `public/projects/...`.
 
 In practice that means the project data can be authored upstream however I need it to be, but by the time it reaches the site it has a canonical route shape. The frontend is not guessing how to build project URLs from raw records. It gets a clean manifest that already encodes that decision.
 
 Conceptually it looks like this:
 
-```markdown
-
+```text
 project record
-
 → normalized slug
-
 → canonical href
-
 → generated project folder in public/projects/
-
 → route rendered by the site
-
 ```
 
 That is one of the reasons I like doing the normalization before the frontend touches anything. It keeps the React and Next.js side of the system much thinner.
 
 The frontend does not need to negotiate the messy version of the data. It only has to render the cleaned version.
 
-## **Articles are a second content source**
+## Articles are a second content source
 
-![browser - articles.png](images/browser_-_articles.png)
+![The Writing page on zacharysturman.com listing synced articles with series and tags](images/site-articles.png)
 
 The portfolio is not built from project JSON alone.
 
@@ -190,7 +203,7 @@ Articles come in through a separate sync process.
 
 That matters because the site is not just a projects grid. It also includes writing, and I wanted articles to live in a structure that could be generated and normalized the same way instead of being hand-wired page by page.
 
-The article sync stage pulls from a separate repository, discovers the available markdown content, rewrites relative links into portfolio-local paths, copies referenced assets, and builds out a normalized article structure under public/articles.
+The article sync stage pulls from a separate repository, discovers the available markdown content, rewrites relative links into portfolio-local paths, copies referenced assets, and builds out a normalized article structure under `public/articles`.
 
 It also resolves project references in article frontmatter into canonical project IDs. That is a small but important detail, because it keeps article-to-project links stable even if the original reference came in as a title, slug, or some other upstream identifier.
 
@@ -198,11 +211,11 @@ That gives me a content model where projects and articles are separate sources, 
 
 So even though the project data and article content start in different places, they get normalized into a shared output shape before the site is exported.
 
-## **Media optimization is part of publishing, not just cleanup**
+## Media optimization is part of publishing, not just cleanup
 
 After the raw project media is copied into the public project folders, there is another step that matters just as much: optimization.
 
-That happens in lib/media-optimizer.py.
+That happens in `lib/media-optimizer.py`.
 
 The goal here is to generate the versions of the media that the site actually wants to serve, not just preserve the originals.
 
@@ -212,33 +225,25 @@ The point is not just to compress files for the sake of compression. It is to ma
 
 That is why I think of this as part of publishing rather than maintenance.
 
-The script itself is very direct about this. It defines the optimized variants, checks for tools like ffmpeg, handles images, videos, SVGs, and some 3D models, and writes the generated assets alongside the originals with consistent suffixes like:
+The script itself is very direct about this. It defines the optimized variants, checks for tools like `ffmpeg`, handles images, videos, SVGs, and some 3D models, and writes the generated assets alongside the originals with consistent suffixes like:
 
-```markdown
-
+```text
 image.jpg
-
 image-optimized.webp
-
 image-thumb.webp
-
 image-placeholder.jpg
 
 video.mp4
-
 video-optimized.mp4
-
 video-thumb.jpg
-
 video-placeholder.jpg
-
 ```
 
 That is also why the Git strategy makes sense the way it does. The optimized derivatives are part of the site output. They are not disposable side products.
 
-## **The frontend treats the generated output like a static content API**
+## The frontend treats the generated output like a static content API
 
-![browser - home page.png](images/browser_-_home_page.png)
+![The zacharysturman.com home page with an introduction and selected projects](images/site-home.png)
 
 Once the project build, article sync, and media optimization steps are finished, Next.js can treat the generated files as a content layer.
 
@@ -250,40 +255,30 @@ The homepage reads from the generated project manifest. Project detail pages and
 
 That means the architecture ends up looking something like this:
 
-```markdown
-
+```text
 Notion + article source
-
 → export + sync
-
 → normalized manifests + copied media
-
 → optimized delivery assets
-
 → Next.js static export
-
 → deployed portfolio
-
 ```
 
 I like this because it gives me a dynamic editing process upstream and a very static, predictable delivery layer downstream.
 
 Those are different jobs, and I do not think they need to be solved in the same place.
 
-## **I keep the expensive assembly work local before push**
+## I keep the expensive assembly work local before push
 
-![CICD.png](images/CICD.png)
+![Diagram: locally, Notion export, generate projects, sync articles, optimize media and verify output; then CI runs npm ci, npm run build and Firebase deploy](images/CICD.png)
 
 One of the biggest design decisions in this setup is that content generation happens before push, not inside CI.
 
 That means the local machine does the heavier work:
 
 - generate project data from the exported JSON
-
 - sync articles
-
 - optimize media
-
 - verify the output
 
 Then CI stays relatively thin.
@@ -300,9 +295,9 @@ Third, it makes the workflow easier to reason about. The assembly process is loc
 
 That is a much calmer model than doing everything in one step on every push.
 
-## **There are a lot of guardrails because local build pipelines are easy to trust until they break**
+## There are a lot of guardrails because local build pipelines are easy to trust until they break
 
-![git push tests.png](images/git_push_tests.png)
+![Terminal showing a git push running the pre-push Playwright and media checks before the push completes](images/git_push_tests.png)
 
 A local publishing setup like this is only useful if it is hard to accidentally break.
 
@@ -320,7 +315,7 @@ That is important to me because generated content pipelines are one of those thi
 
 I would rather the system be annoying early than surprising late.
 
-## **Why I still like this architecture**
+## Why I still like this architecture
 
 The main reason I like this setup is that it gives me a good boundary between authoring and publishing.
 
@@ -338,7 +333,7 @@ That feels like the right division for me right now.
 
 If you are building something similar, that is probably the main takeaway I would offer: do not make your frontend solve editorial and publishing problems if you can solve them once upstream instead.
 
-## **Closing**
+## The longer idea behind it
 
 This pipeline is not just a way of updating my website. It is the current version of a longer idea I have been iterating on for years.
 

@@ -1,16 +1,41 @@
 ---
-title: The Wolf Project - Reworking a Real-World Project
-link to repo: "https://github.com/ZSturman/The-Wolf-Project"
-projects: "The Wolf Pproject"
-one liner: Rebuilding The Wolf Project’s site into a structured, scalable platform to better support real rescue work.
-tags: [Dogs, Firebase, Next.js, Nonprofit, Web App, Welfare]
-summary: After discovering The Wolf Project through a Dodo video, I connected with the team and began rebuilding their website to better support their needs. The new version introduces structured data, dynamic content, and scalable infrastructure using Next.js, Firebase, and Cloudinary. It’s now a usable foundation that can evolve into a more complete system for showcasing cases, managing content, and supporting contributions.
-series: The Wolf Project
-platform: [DEV]
+approvalDigest: f1a38decf6a1d03f602edd23a4468a2a3b0abc87eef46c52ec45a87577655634
+approvedAssetHashes:
+  imgaes/Screenshot_2026-04-18_at_17.28.24.png: 169df1b110913508246c51961367011cf3f4254011b6712472abf9693e20ab67
+  imgaes/Screenshot_2026-04-18_at_17.29.59.png: 5dbb08f587a5e4ab0fc25ebc82bba038baaf1e17318fbbe4f0e5d696340795a7
+  imgaes/Wolf-hero.webp: 563e4b069d500f7830a2020deed95c23e0a94eaa87c0a72af5a449bb6b5dfaa4
+approvedAt: '2026-12-29T02:32:41.664121+00:00'
+approvedFingerprint: 8b1b2220bacd493295a34665c0f5a3b5bc403145a5aa07d8351f0b3be0476d5c
+articleId: legacy:the-wolf-project-reworking-a-real-world-project
+canonical_url: https://zacharysturman.com/articles/the-wolf-project-reworking-a-real-world-project
 cover_image: imgaes/Wolf-hero.webp
-updatedAt: 2026-04-18
+link to repo: https://github.com/ZSturman/The-Wolf-Project
+one liner: Rebuilding The Wolf Project’s site into a structured, scalable platform
+  to better support real rescue work.
+platform:
+- DEV
+projects:
+- The Wolf Pproject
+publishAfter: '2026-12-28'
 publishedAt: 2026-04-28
+series: The Wolf Project
+siteReleaseAt: '2026-12-29T02:32:41.680021+00:00'
 status: ready to post
+summary: After discovering The Wolf Project through a Dodo video, I connected with
+  the team and began rebuilding their website to better support their needs. The new
+  version introduces structured data, dynamic content, and scalable infrastructure
+  using Next.js, Firebase, and Cloudinary. It’s now a usable foundation that can evolve
+  into a more complete system for showcasing cases, managing content, and supporting
+  contributions.
+tags:
+- Dogs
+- Firebase
+- Next.js
+- Nonprofit
+- Web App
+- Welfare
+title: The Wolf Project - Reworking a Real-World Project
+updatedAt: '2026-12-29T02:32:41.670008+00:00'
 ---
 
 A few weeks ago I watched a Dodo video about The Wolf Project that stayed with me more than I expected.
@@ -84,4 +109,3 @@ There are a few areas I’m focused on next:
 - Making sure the system is stable enough for real usage
 
 The goal is to make sure the site can actually support the work it’s tied to, without becoming something that needs constant technical maintenance.
-
