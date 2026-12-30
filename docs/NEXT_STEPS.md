@@ -6,8 +6,13 @@
 - Hashnode, done December 29, 2026: the Location-First and Wolf Project copies were corrected in the browser (canonical
   URLs, portfolio links, contact page, demo link), and the Hashnode profile website link now uses the current domain.
   Bodies match the prepared text exactly. No Hashnode page or the RSS feed mentions the old domain.
-- **Open:** the three ChewSense repository links (DEV.to) and the Hows-My-Eating repository link (three Hashnode
-  posts) return 404 to the public.
+- Portfolio website, done December 29, 2026: all nine articles were synced by hand and checked live (text, canonical
+  URLs, images, contact page, Wolf Project demo card). The portfolio's article sync could not read this repository's
+  wrapped frontmatter and was repaired first. All 115 pages load and none mentions the old domain.
+- Every link in `published/` works except the three ChewSense repositories.
+- **Open:** those three repositories are private, so their links return 404 on DEV.to, and so does the
+  Hows-My-Eating link (now Chew-Sense) in three Hashnode posts. They were reviewed; publishing them is the owner's decision.
+- **Open:** the daily portfolio job, which includes the article sync, is still paused. A full rehearsal passed.
 
 # Publishing cleanup — December 28, 2026
 
@@ -26,7 +31,7 @@ Done locally:
 Decisions, in order:
 
 1. Done December 29, 2026: reviewed and pushed, including the root image folders.
-2. Confirm the portfolio site still builds from `published/`.
+2. Done December 29, 2026: the portfolio site builds from `published/` and is live.
 3. Done December 29, 2026: all nine DEV.to posts corrected.
 4. Done by the owner: the Hashnode custom domain no longer redirects readers. The two posts there are corrected too (above).
 5. Done December 28, 2026: the portfolio Worker is deployed and its API refuses the old domain.
